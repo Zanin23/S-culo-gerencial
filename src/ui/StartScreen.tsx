@@ -55,16 +55,13 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
           <div className="start-hero__brand">
             <WaxSeal size={78} letter="M" />
             <div>
-              <div className="eyebrow">Gestão de companhias · {GAME.world}</div>
+              <div className="eyebrow">Negócios em tempo real · {GAME.world}</div>
               <h1>{GAME.name}</h1>
               <p className="start-hero__subtitle">{GAME.subtitle}</p>
             </div>
           </div>
           <p className="start-hero__lede">
-            Quatro companhias disputam o mundo. Escolha uma cidade real, erga a sede no lote que quiser
-            e abra unidades de negócio até a liderança do mercado. Compre mais unidades na mesma praça,
-            diversifique em portos, indústrias, fábricas e fazendas, e transforme uma operação pequena
-            no grupo que dita a ordem do mercado.
+            Escolha uma cidade em qualquer país, abra um negócio pequeno e veja o caixa subir todo dia. Melhore, abra em novas cidades e países e vire o maior grupo.
           </p>
           <div className="start-hero__tagline">
             <span className="rule" />
@@ -76,7 +73,7 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
               <button className="button button--primary button--large" onClick={continueGame} type="button">
                 <Icon name="Play" size={17} />
                 Retomar campanha
-                <span className="button__meta">Ciclo {cycle}</span>
+                <span className="button__meta">Mês {cycle}</span>
               </button>
             ) : null}
             <button className={saved ? 'button button--ghost button--large' : 'button button--primary button--large'} onClick={newCampaign} type="button">
@@ -99,7 +96,7 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
           <div className="start-meta">
             <span><Icon name="Building2" size={13} /> Sede em 3D</span>
             <span><Icon name="Save" size={13} /> Salvamento local no navegador</span>
-            <span><Icon name="ScrollText" size={13} /> Campanha por ciclos</span>
+            <span><Icon name="ScrollText" size={13} /> Tempo real: pause e acelere</span>
             <span><Icon name="Store" size={13} /> Rivais com doutrina própria</span>
           </div>
         </section>
@@ -107,8 +104,8 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
         <aside className="briefing">
           <div className="briefing__top">
             <div>
-              <div className="eyebrow">Briefing da diretoria</div>
-              <h2>{saved ? 'Campanha em andamento' : 'O mercado aguarda'}</h2>
+              <div className="eyebrow">Seu grupo</div>
+              <h2>{saved ? 'Campanha em andamento' : 'Comece pequeno'}</h2>
             </div>
             <span className={`briefing__seal ${saved ? 'is-live' : ''}`}>{saved ? 'ATIVA' : 'NOVO'}</span>
           </div>
@@ -122,13 +119,13 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
                   <small>{FACTIONS[saved.playerFactionId].epithet}</small>
                 </div>
                 <div className="briefing__score">
-                  <span className="eyebrow">Relevância</span>
+                  <span className="eyebrow">Pontos</span>
                   <strong>{fmt(score)}<small> / {VICTORY_TARGET}</small></strong>
                 </div>
               </div>
               <ProgressBar value={score} max={VICTORY_TARGET} tone="gold" />
               <div className="briefing__stats">
-                <span><b>{cycle}</b> ciclo</span>
+                <span><b>{cycle}</b> mês</span>
                 <span><b>{money(player.stocks.creditos)}</b> em caixa</span>
                 <span><b>{Object.values(saved.tiles).filter((t) => t.owner === saved.playerFactionId).length}</b> países</span>
                 <span><b>{player.techs.length}</b> tecnologias</span>
@@ -137,12 +134,11 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
           ) : (
             <div className="briefing__campaign briefing__campaign--intro">
               <p>
-                Você dirige o <strong>Grupo Concórdia</strong>: Portugal e Espanha, a rota do Atlântico e uma dívida de
-                confiança com as outras companhias. O caminho até a liderança passa por decisões de gestão — não por uma única jogada.
+                Você dirige o <strong>Grupo Concórdia</strong>. Comece com carrinho ou café, lucre todo mês, melhore e expanda pelo mundo.
               </p>
               <div className="briefing__pills">
-                <span><Icon name="Target" size={13} /> {VICTORY_TARGET} de relevância</span>
-                <span><Icon name="Handshake" size={13} /> 3 rivais com doutrinas próprias</span>
+                <span><Icon name="Target" size={13} /> {VICTORY_TARGET} de pontos de tamanho do grupo</span>
+                <span><Icon name="Handshake" size={13} /> 3 grupos rivais agindo em tempo real</span>
                 <span><Icon name="FlaskConical" size={13} /> 16 tecnologias</span>
               </div>
             </div>
@@ -159,7 +155,7 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
                   </span>
                   <div className="house-row__body">
                     <strong>{house.short}</strong>
-                    <small>{isPlayer ? 'Sua companhia · Equilíbrio' : house.epithet}</small>
+                    <small>{isPlayer ? 'Seu grupo' : house.epithet}</small>
                   </div>
                   <span className="house-row__leader">{isPlayer ? 'Você' : house.leader}</span>
                 </div>
@@ -169,7 +165,7 @@ export function StartScreen({ onHelp }: { onHelp: () => void }) {
 
           <div className="briefing__foot">
             <Icon name="Compass" size={14} />
-            <span>O mercado só se move quando você encerra o ciclo.</span>
+            <span>O tempo corre sozinho: negócios vendem todo dia, rivais agem e você pausa quando quiser.</span>
           </div>
         </aside>
       </div>

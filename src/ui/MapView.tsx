@@ -13,8 +13,9 @@ import {
   type CountryDetail,
 } from '../game/atlas';
 import { FACTIONS, GAME, TERRAIN } from '../game/constants';
-import { claimableNeighbors, countryInfo, tilesOfFaction } from '../game/map';
+import { countryInfo, tilesOfFaction } from '../game/map';
 import { capitalLabel, cityLabel } from '../game/names';
+import { playerPlaces } from '../game/places';
 import type { FactionId, Tile } from '../game/types';
 import { useGameStore } from '../store/gameStore';
 import { IllustratedAtlas, type IllustratedAtlasHandle } from './art/IllustratedAtlas';
@@ -85,6 +86,9 @@ export function MapView() {
   const selectCity = useGameStore((s) => s.selectCity);
   const clearSelection = useGameStore((s) => s.clearSelection);
   const focusCountry = useGameStore((s) => s.focusCountry);
+  const game = useGameStore((s) => s.game);
+  const viewCity = useGameStore((s) => s.viewCity);
+  const places = useMemo(() => (game ? playerPlaces(game) : []), [game]);
 
   const [webgl] = useState(() => supportsWebGL());
   // O atlas ilustrado é a tela principal do jogo; globo e carta ficam como
@@ -122,8 +126,8 @@ export function MapView() {
   const { detail, status: detailStatus } = useCountryDetail(resolvedFocus);
 
   const claimable = useMemo(
-    () => new Set((tiles && playerId ? claimableNeighbors(tiles, playerId) : []).map((tile) => tile.id)),
-    [tiles, playerId],
+    () => new Set(tiles ? Object.values(tiles).filter((tile) => tile.owner === null).map((tile) => tile.id) : []),
+    [tiles],
   );
 
   const globeState = useMemo(() => {
@@ -208,8 +212,8 @@ export function MapView() {
         subtitle: `${info.continent} · ${capitalLabel(info.capital)}`,
         accent: tile.owner ? FACTIONS[tile.owner].color : '#6a7883',
         meta: `${fmt(tile.pop)} hab · ${info.provinces} províncias`,
-        text: tile.owner ? FACTIONS[tile.owner].name : claimable.has(hover.id) ? 'Licença disponível' : 'Praça neutra',
-        foot: `${TERRAIN[tile.terrain].name} · valor estratégico ${tile.strategic}/3`,
+        text: tile.owner ? FACTIONS[tile.owner].name : 'País neutro — clique para ver a licença',
+        foot: `${TERRAIN[tile.terrain].name} · clique para abrir a ficha do país`,
         terrain: tile.terrain,
         claim: claimable.has(hover.id),
       };
@@ -304,6 +308,8 @@ export function MapView() {
           playerId={playerId}
           claimable={claimable}
           showCities={showCities}
+          places={places}
+          onOpenPlace={(place) => viewCity(place.cityId, place.operationId ?? null)}
           onSelectCountry={(id, focus) => selectCountry(id, focus)}
           onSelectProvince={(id) => selectProvince(id)}
           onSelectCity={(id) => selectCity(id)}
@@ -325,6 +331,8 @@ export function MapView() {
           playerId={playerId}
           claimable={claimable}
           showCities={showCities}
+          places={places}
+          onOpenPlace={(place) => viewCity(place.cityId, place.operationId ?? null)}
           onSelectCountry={(id, focus) => selectCountry(id, focus)}
           onSelectProvince={(id) => selectProvince(id)}
           onSelectCity={(id) => selectCity(id)}
@@ -496,8 +504,8 @@ export function MapView() {
                 {faction.short}
               </span>
             ))}
-          <span className="legend-item"><i className="is-neutral" /> Neutro</span>
-          <span className="legend-item"><i className="is-claimable" /> Reivindicável</span>
+          <span className="legend-item"><i className="is-neutral" /> Neutro: dá para licenciar</span>
+          <span className="legend-item"><i style={{ background: '#10b981' }} /> Seus lugares</span>
         </div>
       </div>
 
@@ -529,9 +537,9 @@ export function MapView() {
           <div className="map-drill__stats">
             <span><b>{fmt(drill.pop)}</b> habitantes</span>
             {provinceInfo ? (
-              <span><b>{provinceInfo.cities}</b> cidades {provinceInfo.capital ? '· praça principal' : ''}</span>
+              <span><b>{provinceInfo.cities}</b> cidades {provinceInfo.capital ? '· capital' : ''}</span>
             ) : (
-              <span>{cityInfo!.capital ? 'Praça principal' : `Raio de mercado ${cityInfo!.rank}`}</span>
+              <span>{cityInfo!.capital ? 'Capital do país' : 'Cidade'}</span>
             )}
           </div>
           <button
@@ -571,23 +579,33 @@ export function MapView() {
           <div className="map-tooltip__row">{tooltip.text}</div>
           <div className="map-tooltip__row">{tooltip.foot}</div>
           {tooltip.claim && (
-            <div className="map-tooltip__claim"><Icon name="Sparkles" size={12} /> Licença de praça disponível</div>
+            <div className="map-tooltip__claim"><Icon name="Sparkles" size={12} /> Dá para comprar licença aqui</div>
           )}
         </div>
       )}
+
+      {places.length ? (
+        <div className="map-places" aria-label="Meus lugares">
+          {places.slice(0, 8).map((place) => (
+            <button key={place.id} type="button" onClick={() => viewCity(place.cityId, place.operationId ?? null)}>
+              <Icon name="MapPin" size={12} /> {place.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="map-hint">
         <Icon name="MousePointer2" size={12} />
         {mode === '3d' && active
           ? 'Arraste para girar · roda ou pinça para aproximar · clique no país, na província ou na cidade · duplo clique foca'
           : mode === 'atlas'
-            ? 'Arraste o atlas · roda para aproximar · clique na praça, na província ou na cidade · duplo clique foca o país'
+            ? 'Clique em qualquer país para ver dono, mercado e licença · clique numa etiqueta verde para ver seu negócio'
             : 'Arraste para navegar · roda do mouse para aproximar · clique no país, na província ou na cidade'}
       </div>
 
       <div className="map-owner-badge">
         <span className="map-owner-badge__dot" style={{ background: owner ? FACTIONS[owner].color : '#6a7883' }} />
-        {owner ? FACTIONS[owner].name : selectedTileId ? 'Neutro' : `${ownCount} praças licenciadas`}
+        {owner ? FACTIONS[owner].name : selectedTileId ? 'País neutro' : `${ownCount} países com licença`}
         <span className="map-owner-badge__sep">·</span>
         <span>{GLOBAL_CITIES.length} cidades marcadas no atlas</span>
       </div>

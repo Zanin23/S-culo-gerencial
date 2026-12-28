@@ -34,10 +34,10 @@ export function ObjectivesPanel() {
   return (
     <ViewShell
       eyebrow="Painel de metas"
-      title="Objetivos e relevância"
-      subtitle={`A campanha termina quando uma companhia alcança ${VICTORY_TARGET} de relevância. Praças, unidades, desenvolvimento, tecnologia e acordos constroem sua pontuação.`}
+      title="Objetivos e pontos de tamanho do grupo"
+      subtitle={`A campanha termina quando uma companhia alcança ${VICTORY_TARGET} de pontos de tamanho do grupo. Países, negócios, desenvolvimento, tecnologia e acordos constroem sua pontuação.`}
       icon="Award"
-      actions={<Badge tone="gold" icon="Crown">{fmt(victory.playerScore)} de relevância</Badge>}
+      actions={<Badge tone="gold" icon="Crown">{fmt(victory.playerScore)} de pontos de tamanho do grupo</Badge>}
     >
       <div className={`victory-hero ${victory.isLeader ? 'is-leading' : ''}`}>
         <div className="victory-hero__crest">
@@ -49,20 +49,20 @@ export function ObjectivesPanel() {
         <div className="victory-hero__body">
           <div className="eyebrow">{faction.name} · {rank.name}</div>
           <h2>{victory.isLeader ? 'Concórdia lidera o mundo' : `${victory.leader.name} lidera a corrida`}</h2>
-          <p>{rank.note} {victory.rivalClose ? 'A liderança rival está próxima do objetivo — cada ciclo conta.' : 'Use os próximos ciclos para consolidar desenvolvimento, tecnologia e alianças.'}</p>
+          <p>{rank.note} {victory.rivalClose ? 'A liderança rival está próxima do objetivo — cada mês conta.' : 'Use os próximos meses para consolidar desenvolvimento, tecnologia e alianças.'}</p>
           <div className="victory-hero__score">
             <strong>{fmt(victory.playerScore)}</strong>
-            <span>/ {VICTORY_TARGET} de relevância</span>
+            <span>/ {VICTORY_TARGET} de pontos de tamanho do grupo</span>
             {!victory.isLeader ? <Badge tone="red" icon="Target">−{fmt(leaderGap)} para a liderança</Badge> : <Badge tone="teal" icon="Award">1º lugar</Badge>}
           </div>
           <ProgressBar value={victory.playerScore} max={VICTORY_TARGET} tone="gold" />
           <div className="victory-hero__meta">
-            <span><Icon name="Map" size={13} /> {tiles.length} praças licenciadas</span>
+            <span><Icon name="Map" size={13} /> {tiles.length} países com licença</span>
             <span><Icon name="Landmark" size={13} /> {totalDev} desenvolvimento</span>
             <span><Icon name="FlaskConical" size={13} /> {player.techs.length} tecnologias</span>
             <span><Icon name="Handshake" size={13} /> {pacts} acordos</span>
-            <span><Icon name="Store" size={13} /> {playerUnits} unidades</span>
-            {rivalOperations ? <span className="tone-gold"><Icon name="Store" size={13} /> {rivalOperations} unidades rivais</span> : null}
+            <span><Icon name="Store" size={13} /> {playerUnits} negócios</span>
+            {rivalOperations ? <span className="tone-gold"><Icon name="Store" size={13} /> {rivalOperations} negócios rivais</span> : null}
           </div>
         </div>
       </div>
@@ -78,16 +78,16 @@ export function ObjectivesPanel() {
           <span className="summary-card__label"><Icon name="Award" size={14} /> Sua posição</span>
           <strong>{victory.playerRank}º</strong>
           <span className="summary-card__delta">de {board.length} companhias</span>
-          <small>O ranking soma todas as fontes de relevância.</small>
+          <small>O ranking soma todas as fontes de pontos de tamanho do grupo.</small>
         </div>
         <div className="summary-card">
           <span className="summary-card__label"><Icon name="Coins" size={14} /> Saldo econômico</span>
           <strong>{money(eco.finance.income)} <small>/ {money(eco.finance.expenses)}</small></strong>
           <span className="summary-card__delta">receita / despesa</span>
-          <small>{money(eco.finance.net, true)} de resultado por ciclo.</small>
+          <small>{money(eco.finance.net, true)} de resultado por mês.</small>
         </div>
         <div className="summary-card">
-          <span className="summary-card__label"><Icon name="SkipForward" size={14} /> Ciclo atual</span>
+          <span className="summary-card__label"><Icon name="SkipForward" size={14} /> Mês atual</span>
           <strong>{game.cycle}</strong>
           <span className="summary-card__delta">{game.phase === 'playing' ? 'campanha em curso' : 'campanha encerrada'}</span>
           <small>Semente do mundo: {game.seed}</small>
@@ -109,8 +109,8 @@ export function ObjectivesPanel() {
                   <Badge tone="teal" icon="Check">Concluído</Badge>
                 ) : (
                   <span className="objective-card__fraction">
-                    {objective.unit === 'R$/ciclo' ? money(objective.progress) : fmt(objective.progress)}
-                    <small>/{objective.unit === 'R$/ciclo' ? money(objective.target) : fmt(objective.target)}</small>
+                    {objective.unit === 'R$/mês' ? money(objective.progress) : fmt(objective.progress)}
+                    <small>/{objective.unit === 'R$/mês' ? money(objective.target) : fmt(objective.target)}</small>
                   </span>
                 )}
               </div>
@@ -127,7 +127,7 @@ export function ObjectivesPanel() {
           <SectionHeader eyebrow="Corrida continental" title="Ranking das companhias" icon="Crown" />
           <div className="ranking-table">
             <div className="ranking-table__head">
-              <span>#</span><span>Companhia</span><span>Relevância</span><span>Praças</span><span>Tecnologias</span><span>Unidades</span>
+              <span>#</span><span>Companhia</span><span>Pontos</span><span>Países</span><span>Tecnologias</span><span>Negócios</span>
             </div>
             {board.map((row, index) => (
               <div className={`ranking-row ${row.isPlayer ? 'is-player' : ''}`} key={row.id}>
@@ -163,7 +163,7 @@ export function ObjectivesPanel() {
             <span>Total</span>
             <strong>{fmt(victory.playerScore)}</strong>
           </div>
-          <p className="table-note">A pontuação é recalculada a cada ciclo. O caixa tem teto de contribuição para evitar inatividade lucrativa.</p>
+          <p className="table-note">A pontuação é recalculada a cada mês. O caixa tem teto de contribuição para evitar inatividade lucrativa.</p>
         </aside>
       </div>
 
@@ -173,7 +173,7 @@ export function ObjectivesPanel() {
           <div className="endgame-rules">
             <div className="endgame-rule is-victory">
               <span><Icon name="Award" size={18} /></span>
-              <div><strong>Vitória de Concórdia</strong><p>Alcance {VICTORY_TARGET} de relevância antes das rivais.</p></div>
+              <div><strong>Vitória de Concórdia</strong><p>Alcance {VICTORY_TARGET} de pontos de tamanho do grupo antes das rivais.</p></div>
             </div>
             <div className="endgame-rule is-defeat">
               <span><Icon name="AlertTriangle" size={18} /></span>
@@ -181,7 +181,7 @@ export function ObjectivesPanel() {
             </div>
             <div className="endgame-rule">
               <span><Icon name="Store" size={18} /></span>
-              <div><strong>Colapso fiscal</strong><p>Caixa negativo por vários ciclos força a companhia a fechar unidades; sem praças, ela sai do jogo.</p></div>
+              <div><strong>Colapso fiscal</strong><p>Caixa negativo por vários meses força a companhia a fechar negócios; sem países, ela sai do jogo.</p></div>
             </div>
             <div className="endgame-rule">
               <span><Icon name="ScrollText" size={18} /></span>
@@ -193,9 +193,9 @@ export function ObjectivesPanel() {
         <aside className="view-card">
           <SectionHeader eyebrow="Ações rápidas" title="Próximos passos" icon="Compass" />
           <div className="quick-links">
-            <button className="quick-link" onClick={() => setView('construction')} type="button"><Icon name="Hammer" size={16} /><span>Desenvolver praças</span><Icon name="ChevronRight" size={14} /></button>
+            <button className="quick-link" onClick={() => setView('construction')} type="button"><Icon name="Hammer" size={16} /><span>Desenvolver países</span><Icon name="ChevronRight" size={14} /></button>
             <button className="quick-link" onClick={() => setView('tech')} type="button"><Icon name="FlaskConical" size={16} /><span>Pesquisar tecnologias</span><Icon name="ChevronRight" size={14} /></button>
-            <button className="quick-link" onClick={() => setView('expansion')} type="button"><Icon name="Target" size={16} /><span>Licenciar novas praças</span><Icon name="ChevronRight" size={14} /></button>
+            <button className="quick-link" onClick={() => setView('expansion')} type="button"><Icon name="Target" size={16} /><span>Licenciar novas países</span><Icon name="ChevronRight" size={14} /></button>
             <button className="quick-link" onClick={() => setView('diplomacy')} type="button"><Icon name="Handshake" size={16} /><span>Negociar acordos</span><Icon name="ChevronRight" size={14} /></button>
             <button className="quick-link" onClick={() => setView('economy')} type="button"><Icon name="Coins" size={16} /><span>Ver finanças</span><Icon name="ChevronRight" size={14} /></button>
           </div>

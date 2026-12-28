@@ -56,7 +56,7 @@ export function OverviewPanel() {
         <div className="context-head__main">
           <div className="eyebrow">Sua companhia</div>
           <h2>{faction.name}</h2>
-          <p>{rank.name} · {fmt(score)} de relevância</p>
+          <p>{rank.name} · {fmt(score)} pontos</p>
         </div>
         <span className="crest crest--lg" style={{ borderColor: faction.color, color: faction.color }}>
           <span>{faction.short.slice(0, 1)}</span>
@@ -79,21 +79,21 @@ export function OverviewPanel() {
             <div>
               <span>Caixa</span>
               <strong>{money(player.stocks.creditos)}</strong>
-              <small className={trendClass(finance.net)}>{money(finance.net, true)}/ciclo</small>
+              <small className={trendClass(finance.net)}>{money(finance.net, true)}/mês</small>
             </div>
           </button>
           <button className="quick-stat" onClick={() => setView('companies')} type="button">
             <span className="quick-stat__icon"><Icon name="Store" size={16} /></span>
             <div>
-              <span>Unidades</span>
+              <span>Negócios</span>
               <strong>{units}</strong>
-              <small>{operations.length} operações · {tiles.length} praças</small>
+              <small>{tiles.length} países com licença</small>
             </div>
           </button>
           <button className="quick-stat" onClick={() => setView('objectives')} type="button">
             <span className="quick-stat__icon"><Icon name="Award" size={16} /></span>
             <div>
-              <span>Relevância</span>
+              <span>Pontos</span>
               <strong>{fmt(score)}</strong>
               <small>{rank.name}</small>
             </div>
@@ -105,7 +105,7 @@ export function OverviewPanel() {
             <Icon name="Handshake" size={18} />
             <span>
               <strong>{offers.length} proposta{offers.length > 1 ? 's' : ''} de parceria</strong>
-              <small>Um acordo comercial pode render caixa por ciclo.</small>
+              <small>Um acordo comercial pode render caixa por mês.</small>
             </span>
             <Icon name="ChevronRight" size={15} />
           </button>
@@ -154,7 +154,7 @@ export function OverviewPanel() {
           <button className="panel-note" onClick={() => setView('chronicle')} type="button">
             <Icon name={LOG_ICON[lastLog.kind]} size={14} />
             <span>
-              <small>Ciclo {lastLog.cycle}</small>
+              <small>Mês {lastLog.cycle}</small>
               <strong>{lastLog.text}</strong>
             </span>
             <Icon name="ChevronRight" size={13} />
@@ -163,7 +163,7 @@ export function OverviewPanel() {
 
         <div className="panel-actions panel-actions--quiet">
           <button className="button button--ghost" onClick={() => setView('companies')} type="button">
-            <Icon name="Store" size={15} /> Empresas
+            <Icon name="Store" size={15} /> Negócios
           </button>
           <button className="button button--ghost" onClick={goToMenu} type="button">
             <Icon name="Menu" size={15} /> Menu

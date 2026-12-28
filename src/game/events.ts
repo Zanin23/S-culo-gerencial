@@ -42,7 +42,7 @@ export interface EventChoice {
 export interface GameEvent {
   id: string;
   title: string;
-  category: 'Mercado' | 'Clima' | 'Política' | 'Oportunidade' | 'Crise' | 'Ciência';
+  category: 'Mercado' | 'Clima' | 'Política' | 'Oportnegócio' | 'Crise' | 'Ciência';
   icon: string;
   description: string;
   minCycle: number;
@@ -63,7 +63,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'estoque',
         label: 'Comprar o excedente',
-        description: 'Garanta insumo barato para os próximos ciclos: R$ 800 mil do caixa e +6 de relações com os fornecedores.',
+        description: 'Garanta insumo barato para os próximos meses: R$ 800 mil do caixa e +6 de relações com os fornecedores.',
         tone: 'good',
         effect: {
           cost: { creditos: 800_000 },
@@ -84,12 +84,12 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'distribuir',
         label: 'Repassar ao varejo próprio',
-        description: 'Margem menor, operação mais estável: −8 de desordem nas praças e +4 de relações.',
+        description: 'Margem menor, operação mais estável: −8 de insatisfação nas países e +4 de relações.',
         tone: 'good',
         effect: {
           unrest: -8,
           relations: 4,
-          log: 'O excedente foi repassado às lojas próprias e acalmou as praças.',
+          log: 'O excedente foi repassado às lojas próprias e acalmou as países.',
         },
       },
     ],
@@ -117,7 +117,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'pocos',
         label: 'Financiar irrigação',
-        description: 'R$ 1,2 mi em obras próprias: −20% no custo de pesquisa por 3 ciclos, com processo mais enxuto.',
+        description: 'R$ 1,2 mi em obras próprias: −20% no custo de pesquisa por 3 meses, com processo mais enxuto.',
         tone: 'good',
         effect: {
           cost: { creditos: 1_200_000 },
@@ -133,11 +133,11 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'racionar',
         label: 'Racionar e esperar',
-        description: 'Sem custos imediatos, mas as praças sentem: +7 de desordem.',
+        description: 'Sem custos imediatos, mas as países sentem: +7 de insatisfação.',
         tone: 'bad',
         effect: {
           unrest: 7,
-          log: 'O racionamento gerou filas e descontentamento nas praças.',
+          log: 'O racionamento gerou filas e descontentamento nas países.',
         },
       },
     ],
@@ -154,7 +154,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'acelerar',
         label: 'Acelerar as linhas',
-        description: 'R$ 1 mi em turnos extras: +8% na produção de créditos por 3 ciclos.',
+        description: 'R$ 1 mi em turnos extras: +8% na produção de créditos por 3 meses.',
         tone: 'neutral',
         effect: {
           cost: { creditos: 1_000_000 },
@@ -181,7 +181,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'domestico',
         label: 'Abastecer as lojas próprias',
-        description: 'Priorize a rede: +6 de relações e −5 de desordem.',
+        description: 'Priorize a rede: +6 de relações e −5 de insatisfação.',
         tone: 'good',
         effect: {
           relations: 6,
@@ -194,7 +194,7 @@ export const EVENTS: GameEvent[] = [
   {
     id: 'jazida',
     title: 'Jazida sob a areia',
-    category: 'Oportunidade',
+    category: 'Oportnegócio',
     icon: 'Gem',
     description: 'Prospectores encontraram veios metálicos sob uma duna disputada. O achado pode financiar anos de expansão industrial.',
     minCycle: 6,
@@ -203,7 +203,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'explorar',
         label: 'Explorar imediatamente',
-        description: 'Extraia e venda rápido: +R$ 2,4 mi em caixa, mas +6 de desordem nas praças vizinhas.',
+        description: 'Extraia e venda rápido: +R$ 2,4 mi em caixa, mas +6 de insatisfação nas países vizinhas.',
         tone: 'neutral',
         effect: {
           stockDelta: { creditos: 2_400_000 },
@@ -214,7 +214,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'estudar',
         label: 'Financiar estudos geológicos',
-        description: 'R$ 600 mil em estudos: −15% no custo de pesquisa por 4 ciclos.',
+        description: 'R$ 600 mil em estudos: −15% no custo de pesquisa por 4 meses.',
         tone: 'good',
         effect: {
           cost: { creditos: 600_000 },
@@ -229,7 +229,7 @@ export const EVENTS: GameEvent[] = [
       },
       {
         id: 'locais',
-        label: 'Conceder às comunidades locais',
+        label: 'Conceder às comnegócios locais',
         description: 'Renuncie à exploração direta: +8 de relações com todas as companhias.',
         tone: 'good',
         effect: {
@@ -251,7 +251,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'negociar',
         label: 'Negociar aumentos',
-        description: 'Pague R$ 1,6 mi e garanta +20% de produção de créditos por 3 ciclos.',
+        description: 'Pague R$ 1,6 mi e garanta +20% de produção de créditos por 3 meses.',
         tone: 'good',
         effect: {
           cost: { creditos: 1_600_000 },
@@ -267,7 +267,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'seguranca',
         label: 'Contratar segurança temporária',
-        description: 'Pague R$ 1,2 mi para conter os piquetes: −10 de desordem, +3 de relações.',
+        description: 'Pague R$ 1,2 mi para conter os piquetes: −10 de insatisfação, +3 de relações.',
         tone: 'bad',
         effect: {
           cost: { creditos: 1_200_000 },
@@ -290,7 +290,7 @@ export const EVENTS: GameEvent[] = [
   {
     id: 'refugiados',
     title: 'Novo polo industrial',
-    category: 'Oportunidade',
+    category: 'Oportnegócio',
     icon: 'Factory',
     description: 'Uma região vizinha abriu incentivos para instalar plantas e galpões. O prazo é curto e as outras companhias já estão negociando.',
     minCycle: 8,
@@ -299,7 +299,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'acolher',
         label: 'Instalar uma planta',
-        description: 'R$ 2,2 mi de investimento: +8 de relações com a região e −5 de desordem.',
+        description: 'R$ 2,2 mi de investimento: +8 de relações com a região e −5 de insatisfação.',
         tone: 'good',
         effect: {
           cost: { creditos: 2_200_000 },
@@ -311,7 +311,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'ajuda',
         label: 'Financiar fornecedores locais',
-        description: 'Gaste R$ 1,2 mi sem abrir unidade: +6 de relações com todas as companhias.',
+        description: 'Gaste R$ 1,2 mi sem abrir negócio: +6 de relações com todas as companhias.',
         tone: 'good',
         effect: {
           cost: { creditos: 1_200_000 },
@@ -336,14 +336,14 @@ export const EVENTS: GameEvent[] = [
     title: 'Feira de tecnologia industrial',
     category: 'Ciência',
     icon: 'Lightbulb',
-    description: 'Engenheiros e fornecedores de automação se reúnem no centro do continente. Quem sai da feira com os melhores contratos ganha ciclos de vantagem.',
+    description: 'Engenheiros e fornecedores de automação se reúnem no centro do continente. Quem sai da feira com os melhores contratos ganha meses de vantagem.',
     minCycle: 10,
     weight: 7,
     choices: [
       {
         id: 'instituto',
         label: 'Financiar o instituto',
-        description: 'Pague R$ 1,4 mi: −25% no custo de pesquisa por 4 ciclos.',
+        description: 'Pague R$ 1,4 mi: −25% no custo de pesquisa por 4 meses.',
         tone: 'good',
         effect: {
           cost: { creditos: 1_400_000 },
@@ -370,7 +370,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'observar',
         label: 'Enviar observadores',
-        description: 'Ganhe apenas o essencial: +R$ 400 mil e −10% no custo de pesquisa por 2 ciclos.',
+        description: 'Ganhe apenas o essencial: +R$ 400 mil e −10% no custo de pesquisa por 2 meses.',
         tone: 'neutral',
         effect: {
           stockDelta: { creditos: 400_000 },
@@ -418,7 +418,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'ignorar',
         label: 'Absorver as perdas',
-        description: '−R$ 800 mil em caixa e +5 de desordem nas praças.',
+        description: '−R$ 800 mil em caixa e +5 de insatisfação nas países.',
         tone: 'bad',
         effect: {
           stockDelta: { creditos: -800_000 },
@@ -440,7 +440,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'emprestimo',
         label: 'Contrair empréstimo',
-        description: '+R$ 2,4 mi agora, mas −15% de receita de créditos por 4 ciclos.',
+        description: '+R$ 2,4 mi agora, mas −15% de receita de créditos por 4 meses.',
         tone: 'neutral',
         effect: {
           stockDelta: { creditos: 2_400_000 },
@@ -511,7 +511,7 @@ export const EVENTS: GameEvent[] = [
   {
     id: 'concessoes',
     title: 'Leilão de licenças portuárias',
-    category: 'Oportunidade',
+    category: 'Oportnegócio',
     icon: 'Ship',
     description: 'O regulador abre licenças de terminais e armazéns: portos, pátios e centros de distribuição. O prazo é curto e a concorrência já está na sala.',
     minCycle: 9,
@@ -520,7 +520,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'arrematar',
         label: 'Arrematar a licença',
-        description: 'Pague R$ 1,8 mi: +12 de relações com o regulador e −5 de desordem na praça.',
+        description: 'Pague R$ 1,8 mi: +12 de relações com o regulador e −5 de insatisfação na país.',
         tone: 'good',
         effect: {
           cost: { creditos: 1_800_000 },
@@ -532,7 +532,7 @@ export const EVENTS: GameEvent[] = [
       {
         id: 'consorcio',
         label: 'Entrar em consórcio',
-        description: 'Pague R$ 800 mil: +6 de relações e −10% no custo de pesquisa por 2 ciclos.',
+        description: 'Pague R$ 800 mil: +6 de relações e −10% no custo de pesquisa por 2 meses.',
         tone: 'neutral',
         effect: {
           cost: { creditos: 800_000 },
@@ -659,7 +659,7 @@ export function chooseEvent(state: GameState, factionId: FactionId, choiceId: st
     logEntry(
       next,
       'evento',
-      `${effect.modifier.label}: ${effect.modifier.description} (até o ciclo ${next.cycle + effect.modifier.cycles}).`,
+      `${effect.modifier.label}: ${effect.modifier.description} (até o mês ${next.cycle + effect.modifier.cycles}).`,
     );
   }
   logEntry(next, 'evento', `${event.title}: ${effect.log}`);

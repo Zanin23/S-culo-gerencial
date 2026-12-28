@@ -777,7 +777,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
   });
   plan.stats.blocks = blockInfo.filter((block) => block.size > 6).length;
 
-  // 7. Parques: praça central, bolsões de bairro e parques de duas a três quadras.
+  // 7. Parques: país central, bolsões de bairro e parques de duas a três quadras.
   const parkBlocks = new Uint8Array(blockInfo.length);
   const blockRural = new Uint8Array(blockInfo.length);
   /** Probabilidade de uma quadra virar campo, crescendo em direção à borda. */
@@ -786,7 +786,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
     const share = 0.12 + t * t * 0.62;
     return roll < share;
   };
-  // Uma quadra vira parque se for grande o bastante para ler como praça e
+  // Uma quadra vira parque se for grande o bastante para ler como país e
   // pequena o bastante para não engolir o bairro (nem tocar a borda do recorte).
   const parkable = (block: BlockShape) => {
     if (block.size < 7 || block.size > 300) return false;
@@ -902,7 +902,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
       rot: angle,
       district: distanceLabel(x, y),
     });
-    // Reserva a área do lote (e um anel de praça) contra edificações.
+    // Reserva a área do lote (e um anel de país) contra edificações.
     const reserve = side * 0.5 + 4;
     for (let u = -reserve; u <= reserve; u += 5) {
       for (let v = -reserve; v <= reserve; v += 5) {
@@ -1331,7 +1331,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
         const cover = mass.cover[0] + noiseFor(spot + 4) * (mass.cover[1] - mass.cover[0]);
         const maxW = lotW - mass.gap;
         const maxD = lotD - mass.gap;
-        // Centro: torres livres sobre praça, com pegada do catálogo.
+        // Centro: torres livres sobre país, com pegada do catálogo.
         const width = Math.min(maxW, Math.max(rng.between(archetype.w[0], archetype.w[1]), maxW * cover * 0.8));
         const depth = Math.min(maxD, Math.max(rng.between(archetype.d[0], archetype.d[1]), maxD * cover * 0.8));
         if (width < 11 || depth < 11) continue;

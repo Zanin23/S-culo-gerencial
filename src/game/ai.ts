@@ -27,6 +27,8 @@ import {
   openOperation,
   expandUnitBuild,
   expandUnitBusiness,
+  improveOperation,
+  countryAccess,
   proposeTreaty,
   requiredDevelopment,
   sendGift,
@@ -35,11 +37,11 @@ import {
   startResearch,
 } from './commands';
 import { citiesOf, cityById } from './atlas';
-import { MAX_UNIT_BUILD, MAX_UNIT_RANGE, SECTORS } from './constants';
+import { IMPROVEMENTS, MAX_IMPROVEMENT, MAX_UNIT_BUILD, MAX_UNIT_RANGE, SECTOR_ORDER, SECTORS } from './constants';
 import { AI_RESERVE } from './money';
 import { scoreOf } from './progress';
 import type { AtlasCity } from './atlas';
-import { buildLevel, operationCost, rangeLevel, unitExpansionCost } from './operations';
+import { buildLevel, improvementCost, improvementLevel, operationCost, rangeLevel, unitExpansionCost } from './operations';
 import type { SectorKey } from './types';
 import { logEntry } from './state';
 import type {
@@ -188,7 +190,7 @@ function desiredBuildings(state: GameState, id: FactionId): BuildingKey[] {
 
 function tryUpgrade(state: GameState, id: FactionId): boolean {
   const faction = state.factions[id];
-  if (faction.stocks.creditos < 2_000_000 + expansionReserve(state, id) * 0.5) return false;
+  if (faction.stocks.creditos < 1_200_000 + expansionReserve(state, id) * 0.5) return false;
   const candidates: Array<{ tile: Tile; building: BuildingKey }> = [];
   for (const tile of ownedTiles(state, id)) {
     for (const building of ['fazenda', 'extratora', 'usina', 'entreposto', 'industria', 'pesquisa', 'administrativo'] as BuildingKey[]) {
@@ -264,42 +266,30 @@ function tryResearch(state: GameState, id: FactionId): boolean {
 }
 
 export function candidateExpansions(state: GameState, id: FactionId): Tile[] {
-  const faction = state.factions[id];
-  const tiles = ownedTiles(state, id);
-  const seen = new Set<string>();
-  const options: Tile[] = [];
-  for (const tile of tiles) {
-    for (const neighbor of neighborsOf(tile, state.tiles)) {
-      if (neighbor.owner !== null || seen.has(neighbor.id)) continue;
-      seen.add(neighbor.id);
-      const anchor = tile;
-      if (developmentOf(anchor) < requiredDevelopment(neighbor)) continue;
-      const cost = expansionCost(state, id, neighbor);
-      const affordable = faction.stocks.creditos >= cost.creditos;
-      if (!affordable) continue;
-      options.push(neighbor);
-    }
-  }
-  return options.sort((a, b) => {
-    const score = (tile: Tile) => tile.strategic * 6 + (NODE_SCORE[tile.node] ?? 0) + tile.pop * 0.15;
-    return score(b) - score(a);
-  });
+  return Object.values(state.tiles)
+    .filter((tile) => tile.owner === null)
+    .map((tile) => ({ tile, access: countryAccess(state, id, tile) }))
+    .filter(({ access }) => access.status === 'available')
+    .map(({ tile, access }) => ({
+      tile,
+      score: (access.adjacent ? 30 : 0) + tile.strategic * 6 + (NODE_SCORE[tile.node] ?? 0) + tile.pop * 0.15 - access.cost / 2_000_000,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ tile }) => tile);
 }
 
 function expansionReserve(state: GameState, id: FactionId): number {
-  const faction = state.factions[id];
-  let cheapest: number | null = null;
+  const adjacent = new Map<string, Tile>();
   for (const tile of ownedTiles(state, id)) {
     for (const neighbor of neighborsOf(tile, state.tiles)) {
-      if (neighbor.owner !== null) continue;
-      if (developmentOf(tile) < requiredDevelopment(neighbor)) continue;
-      const cost = expansionCost(state, id, neighbor);
-      if (cheapest === null || cost.creditos < cheapest) cheapest = cost.creditos;
+      if (neighbor.owner === null) adjacent.set(neighbor.id, neighbor);
     }
   }
-  if (cheapest !== null) return cheapest;
-  // If no neutral border is ready, keep a smaller cash buffer for the next opportunity.
-  return faction.stocks.creditos > 8_000_000 ? 1_500_000 : 0;
+  const costs = [...adjacent.values()]
+    .map((tile) => countryAccess(state, id, tile))
+    .filter((access) => access.status === 'available')
+    .map((access) => access.cost);
+  return costs.length ? Math.min(...costs) : 0;
 }
 
 function tryExpand(state: GameState, id: FactionId): boolean {
@@ -311,9 +301,9 @@ function tryExpand(state: GameState, id: FactionId): boolean {
 }
 
 const SECTOR_BY_PERSONALITY: Record<string, SectorKey> = {
-  mercantil: 'varejo',
+  mercantil: 'mercado',
   industrial: 'industria',
-  expansionista: 'porto',
+  expansionista: 'hotel',
   tecnocrata: 'financas',
 };
 
@@ -332,10 +322,11 @@ function openableCities(state: GameState, id: FactionId): AtlasCity[] {
   return out;
 }
 
-/** Custo de uma unidade comparado ao caixa e à relevância da companhia. */
+/** Custo de uma negócio comparado ao caixa e à relevância da companhia. */
 function branchAffordable(state: GameState, id: FactionId, city: AtlasCity, sector: SectorKey, targetUnits = 1, reserve = 0): boolean {
   const faction = state.factions[id];
   if (scoreOf(state, id) + 1e-9 < SECTORS[sector].relevance) return false;
+  if (state.operations.filter((op) => op.factionId === id).length < SECTORS[sector].unlockBusinesses) return false;
   if (sector === 'fabrica' && !state.operations.some((op) => op.factionId === id && op.countryId === city.countryId && op.sector === 'industria')) return false;
   const cost = operationCost(city, sector, targetUnits);
   return faction.stocks.creditos - cost.creditos >= reserve;
@@ -344,13 +335,13 @@ function branchAffordable(state: GameState, id: FactionId, city: AtlasCity, sect
 /** A companhia abre filiais quando o caixa permite; prioriza as maiores cidades. */
 function tryOpenOperation(state: GameState, id: FactionId): boolean {
   const preferred = SECTOR_BY_PERSONALITY[FACTIONS[id].personality] ?? 'varejo';
-  const sectors: SectorKey[] = [preferred, 'fazenda', 'varejo', 'porto', 'industria', 'financas', 'fabrica'];
+  const sectors: SectorKey[] = [preferred, ...SECTOR_ORDER.filter((key) => key !== preferred)].sort((a,b)=>SECTORS[b].cost-SECTORS[a].cost);
   const cities = openableCities(state, id).sort((a, b) => b.pop - a.pop);
   // A justa de caixa pode trocar a linha de negócio pela mais barata.
   for (const city of cities.slice(0, 8)) {
     const sector = sectors.find((key) => branchAffordable(state, id, city, key, 1));
     if (!sector) continue;
-    if (nextRandom(state) > 0.5) return false;
+    if (nextRandom(state) > 0.82) return false;
     return applyResult(state, openOperation(state, id, city.id, sector));
   }
   return false;
@@ -364,19 +355,22 @@ function tryExpandUnit(state: GameState, id: FactionId): boolean {
   const operation = operations[Math.floor(nextRandom(state) * operations.length)];
   const city = cityById(operation.cityId);
   if (!city) return false;
-  const options: Array<'build' | 'range'> = [];
+  const options: Array<'build' | 'range' | 'team' | 'marketing' | 'quality'> = [];
   if (buildLevel(operation) < MAX_UNIT_BUILD) options.push('build');
   if (rangeLevel(operation) < MAX_UNIT_RANGE) options.push('range');
+  for (const def of IMPROVEMENTS) if (improvementLevel(operation, def.key) < MAX_IMPROVEMENT) options.push(def.key);
   if (!options.length) return false;
   const kind = options[Math.floor(nextRandom(state) * options.length)];
-  const level = kind === 'build' ? buildLevel(operation) : rangeLevel(operation);
-  const cost = unitExpansionCost(city, operation.sector, kind, level);
+  const level = kind === 'build' ? buildLevel(operation) : kind === 'range' ? rangeLevel(operation) : improvementLevel(operation, kind);
+  const cost = kind === 'build' || kind === 'range' ? unitExpansionCost(city, operation.sector, kind, level) : improvementCost(city, operation.sector, kind, level);
   if (faction.stocks.creditos - cost.creditos < AI_RESERVE) return false;
   return applyResult(
     state,
     kind === 'build'
       ? expandUnitBuild(state, id, operation.id)
-      : expandUnitBusiness(state, id, operation.id),
+      : kind === 'range'
+        ? expandUnitBusiness(state, id, operation.id)
+        : improveOperation(state, id, operation.id, kind),
   );
 }
 
@@ -386,7 +380,7 @@ function tryUpgradeOperation(state: GameState, id: FactionId): boolean {
     .filter((op) => op.factionId === id && op.units < 3)
     .filter((op) => {
       const city = cityById(op.cityId);
-      return city ? branchAffordable(state, id, city, op.sector, op.units + 1, 1_200_000) : false;
+      return city ? branchAffordable(state, id, city, op.sector, op.units + 1, AI_RESERVE) : false;
     });
   if (!candidates.length) return false;
   if (nextRandom(state) > 0.45) return false;
@@ -400,7 +394,7 @@ function tryAIDiplomacy(state: GameState, id: FactionId): void {
   const others = (Object.keys(state.factions) as FactionId[]).filter((o) => o !== id && !state.factions[o].eliminated);
   if (nextRandom(state) > 0.25) return;
 
-  if (faction.stocks.creditos > 6_000_000 && faction.lastGiftCycle !== state.cycle) {
+  if (faction.stocks.creditos > 3_000_000 && faction.lastGiftCycle !== state.cycle) {
     const player = state.playerFactionId;
     const rel = getRelation(state, id, player);
     if (rel.relation < 18 && nextRandom(state) < 0.35) {
@@ -435,7 +429,7 @@ export function runAITurn(state: GameState, id: FactionId): void {
     acted = tryExpand(state, id);
   }
 
-  // 2. Rede de filiais: abrir, comprar módulos ou expandir a unidade.
+  // 2. Rede de filiais: abrir, comprar módulos ou expandir a negócio.
   const branchRoll = nextRandom(state);
   if (branchRoll < 0.42) tryOpenOperation(state, id);
   else if (branchRoll < 0.75) tryUpgradeOperation(state, id);

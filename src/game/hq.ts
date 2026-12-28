@@ -67,7 +67,7 @@ export function hqDefenseMult(state: GameState, tileId: string): number {
 
 // ── Expansões da sede ───────────────────────────────────────────────────────
 // A sede também começa pequena. Cada expansão física aumenta a maquete e
-// beneficia as unidades de negócio instaladas na mesma cidade.
+// beneficia as negócios de negócio instaladas na mesma cidade.
 
 /** Estágio atual da sede (0–3). Saves antigos não têm o campo. */
 export function seatBuildLevel(state: GameState): number {
@@ -78,7 +78,7 @@ export function seatStage(state: GameState): HqStageDef {
   return HQ_STAGES[seatBuildLevel(state)];
 }
 
-/** Bônus de comércio da sede nas unidades da própria cidade-sede. */
+/** Bônus de comércio da sede nas negócios da própria cidade-sede. */
 export function seatCommerceMult(state: GameState, factionId: FactionId, cityId: string): number {
   if (factionId !== state.playerFactionId) return 1;
   if (!state.city || state.city.cityId !== cityId) return 1;

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { FACTIONS, GAME, RESOURCES } from './game/constants';
 import { eventById, type EventEffect } from './game/events';
-import { START_CASH } from './game/money';
+import { nextStep } from './game/guidance';
 import { rankOf, scoreParts, VICTORY_TARGET } from './game/progress';
 import type { CycleReport, ResourceKey } from './game/types';
-import { CYCLE_SECONDS, useGameStore } from './store/gameStore';
+import { SPEED_DAYS_PER_SECOND, useGameStore } from './store/gameStore';
 import { ChroniclePanel } from './ui/ChroniclePanel';
 import { CompaniesPanel } from './ui/CompaniesPanel';
 import { CityView } from './ui/CityView';
@@ -45,45 +45,13 @@ const VIEWS = {
 /** Teclas 1–6 percorrem as telas principais; 0 abre o relatório; U abre as obras. */
 const KEY_VIEWS = ['map', 'city', 'companies', 'units', 'economy', 'objectives'] as const;
 
-const TUTORIAL_STEPS: Array<{ title: string; body: string; icon: string; view: 'map' | 'city' | 'economy' | 'companies'; hint: string }> = [
-  {
-    title: 'Sua companhia, seu mercado',
-    body: `Você dirige o Grupo Concórdia e começa com ${money(START_CASH)} em caixa. A campanha abre na escolha da cidade-sede: terreno real, ruas geradas e o lote onde a primeira operação será aberta.`,
-    icon: 'Globe2',
-    view: 'city',
-    hint: 'A aba Cidade mostra a maquete da praça e a fachada da sede. O resto entra depois.',
-  },
-  {
-    title: 'Abra a primeira unidade',
-    body: 'Uma empresa só existe quando tem uma unidade aberta. Escolha cidade, ramo e invista: a loja passa a disputar participação com as rivais e começa a gerar receita no ciclo seguinte.',
-    icon: 'Store',
-    view: 'companies',
-    hint: 'Empresas (tecla 3) lista o portfólio e o formulário de nova unidade. O investimento sai do caixa.',
-  },
-  {
-    title: 'O ciclo move o mundo',
-    body: `A cada ${CYCLE_SECONDS} segundos um ciclo fecha: a receita entra, as despesas saem, projetos avançam e eventos podem surgir. Use Avançar para controlar o ritmo ou deixe o autoplay ligado — os ciclos correm em qualquer tela.`,
-    icon: 'Play',
-    view: 'map',
-    hint: 'Espaço avança um ciclo. O autoplay pausa em configurações e modais.',
-  },
-  {
-    title: 'Cresça, depois expanda',
-    body: 'Com caixa sobrando, amplie a unidade que já rende (Obras) ou licencie uma nova praça (Expansão). Primeiro a operação precisa ficar de pé; o painel do mapa sempre aponta o próximo passo.',
-    icon: 'Blocks',
-    view: 'economy',
-    hint: 'O roteiro do painel acompanha quatro marcos: abrir unidade, virar o ciclo, ampliar e licenciar.',
-  },
-];
-
 const HELP_CARDS = [
-  { icon: 'Map', title: 'Leia a praça', body: 'Solo, depósito, população, estruturas e valor estratégico determinam o que cada mercado pode render. Clique para abrir a ficha completa.' },
-  { icon: 'Play', title: 'Decida no ciclo', body: 'Produção, consumo, manutenção e projetos só mudam quando um ciclo fecha. Avance manualmente ou deixe o autoplay correr.' },
-  { icon: 'Store', title: 'Abra unidades', body: 'Cidades grandes sustentam mercados maiores. Cada unidade disputa participação com as rivais: comprar mais unidades na mesma cidade aumenta a sua fatia.' },
-  { icon: 'Blocks', title: 'Cresça no lugar', body: 'No módulo Obras (tecla 4), cada filial compra expansões de construção e de ramo, e a sede sobe de escritório compacto a complexo matriz. Ampliar rende mais receita e presença, mas pesa na manutenção.' },
-  { icon: 'Handshake', title: 'Negocie acordos', body: 'Acordos comerciais, tréguas de concorrência e parcerias estratégicas geram receita e estabilidade. Presentes e propostas custam caixa e melhoram a relação.' },
-  { icon: 'FlaskConical', title: 'Escolha um caminho', body: 'São quatro ramos de pesquisa com pré-requisitos claros. Nenhuma tecnologia é obrigatória; cada uma troca custo por uma vantagem concreta.' },
-  { icon: 'Award', title: 'Lidere o mercado', body: `${VICTORY_TARGET} pontos de relevância encerram a partida. Perder a sede, ficar sem praças ou entrar em insolvência é derrota.` },
+  { icon: 'Store', title: '1. Abra um negócio', body: 'Comece pequeno: carrinho de comida ou café. Veja custo, lucro por mês e em quantos meses ele se paga.' },
+  { icon: 'Play', title: '2. O tempo corre sozinho', body: 'Cada segundo é 1 dia no normal. O caixa sobe ou desce todo dia. Espaço pausa; os botões no topo aceleram.' },
+  { icon: 'Sparkles', title: '3. Melhore o que vende', body: 'Equipe, marketing, qualidade e prédio maior aumentam o lucro do mesmo negócio.' },
+  { icon: 'Globe2', title: '4. Entre em países novos', body: 'Clique em qualquer país no mapa. Se for neutro, pague a licença e abra negócios nas cidades dele.' },
+  { icon: 'MapPin', title: '5. Veja seus lugares', body: 'Sede e cada negócio ficam em Meus lugares. Clique para ver a cidade em 3D com a etiqueta do negócio.' },
+  { icon: 'Award', title: 'Meta', body: `${VICTORY_TARGET} pontos de tamanho do grupo vencem. Pontos vêm de países, negócios, receita, pesquisas e acordos.` },
 ];
 
 export function App() {
@@ -97,6 +65,27 @@ export function App() {
   useEffect(() => {
     boot();
   }, [boot]);
+
+  useEffect(() => {
+    let frame = 0;
+    let last = performance.now();
+    let carry = 0;
+    const loop = (now: number) => {
+      frame = requestAnimationFrame(loop);
+      const elapsed = Math.min(1000, now - last);
+      last = now;
+      const store = useGameStore.getState();
+      if (store.screen !== 'game' || store.speed === 0 || document.hidden) { carry = 0; return; }
+      carry += (elapsed / 1000) * SPEED_DAYS_PER_SECOND[store.speed];
+      const days = Math.min(10, Math.floor(carry));
+      if (days > 0) {
+        carry -= days;
+        store.advanceDays(days);
+      }
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -114,9 +103,9 @@ export function App() {
         return;
       }
       if (event.key === ' ' || event.code === 'Space') {
-        if (helpOpen || store.digest || store.confirm || store.tutorialStep !== null) return;
+        if (helpOpen || store.confirm) return;
         event.preventDefault();
-        if (store.game?.phase === 'playing' && !store.game?.pendingEventId) store.advance();
+        store.togglePause();
         return;
       }
       if (event.key.toLowerCase() === 'u') {
@@ -163,6 +152,7 @@ export function App() {
     <>
       <div className="game-shell">
         <TopBar onHelp={() => setHelpOpen(true)} />
+        <NextStepBar />
         <div className="game-body">
           <NavRail />
           <main className={cx('game-main', `game-main--${view}`)}>
@@ -180,11 +170,23 @@ export function App() {
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ConfirmDialog />
       <EventModal />
-      <CycleDigest />
       <EndGameModal />
-      <TutorialOverlay />
       <Toasts />
     </>
+  );
+}
+
+function NextStepBar() {
+  const game = useGameStore((s) => s.game);
+  const setView = useGameStore((s) => s.setView);
+  if (!game || game.phase !== 'playing') return null;
+  const step = nextStep(game);
+  return (
+    <div className="next-step-bar" aria-label="Próximo passo">
+      <span className="next-step-bar__loop">Abrir negócio → Lucrar todo mês → Melhorar → Novas cidades e países → Maior grupo</span>
+      <span className="next-step-bar__step"><Icon name={step.icon} size={15} /><strong>{step.title}</strong><span>{step.body}</span></span>
+      <button type="button" className="button button--primary button--small" onClick={() => setView(step.view)}>{step.action} <Icon name="ChevronRight" size={13} /></button>
+    </div>
   );
 }
 
@@ -193,10 +195,10 @@ function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Como gerir a companhia"
-      eyebrow="Manual de campo"
+      title="Como jogar em 1 minuto"
+      eyebrow="Guia rápido"
       icon="BookOpen"
-      subtitle="Tudo o que o MVP oferece, sem letras miúdas."
+      subtitle="Abrir negócio → lucrar todo mês → melhorar → abrir em novas cidades e países → virar o maior grupo."
       size="lg"
     >
       <div className="help-grid">
@@ -211,11 +213,11 @@ function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="help-footer">
         <div>
           <strong>Indicadores e atalhos</strong>
-          <p>Teclas 1–6 abrem as telas essenciais, 0 abre o relatório e U abre as obras. Espaço avança um ciclo, Esc fecha modais e ? abre este manual.</p>
+          <p>Espaço pausa ou continua. Teclas 1–6 abrem as telas principais. ? abre este guia.</p>
         </div>
         <div>
-          <strong>Sem jogadores fictícios</strong>
-          <p>As três companhias rivais são IA declaradas, com doutrinas visíveis. O motor separa estado, comandos e ciclo para receber um servidor autoritativo em uma versão futura.</p>
+          <strong>Rivais</strong>
+          <p>Três grupos rivais abrem negócios, melhoram e entram em países novos enquanto o tempo corre.</p>
         </div>
       </div>
     </Modal>
@@ -264,7 +266,7 @@ function EventModal() {
       title={event.title}
       eyebrow={`Evento · ${event.category}`}
       icon={event.icon}
-      subtitle={`Ciclo ${game.cycle}. A decisão entra em vigor imediatamente e fica registrada no histórico da companhia.`}
+      subtitle="O tempo continua correndo enquanto você decide."
       size="md"
     >
       <div className="event-prose">
@@ -295,85 +297,9 @@ function EventModal() {
   );
 }
 
-function CycleDigest() {
-  const digest = useGameStore((s) => s.digest);
-  const dismiss = useGameStore((s) => s.dismissDigest);
-  return (
-    <Modal
-      open={Boolean(digest)}
-      onClose={dismiss}
-      title={digest ? `Ciclo ${String(digest.cycle).padStart(2, '0')} concluído` : ''}
-      eyebrow="Boletim da diretoria"
-      icon="Activity"
-      size="md"
-      footer={<button className="button button--primary" onClick={dismiss} type="button">Continuar operando</button>}
-    >
-      {digest ? <DigestBody report={digest} /> : null}
-    </Modal>
-  );
-}
-
-function DigestBody({ report }: { report: CycleReport }) {
-  return (
-    <div>
-      <div className="digest-grid">
-        <div className="digest-panel">
-          <h4><Icon name="Activity" size={12} /> Resultado do ciclo</h4>
-          <div className="digest-row">
-            <span><Icon name="TrendingUp" size={12} /> Receita</span>
-            <strong className="tone-teal">{money(report.income ?? 0)}</strong>
-            <span>entradas em caixa</span>
-          </div>
-          <div className="digest-row">
-            <span><Icon name="TrendingDown" size={12} /> Despesas</span>
-            <strong className="tone-red">{money(report.expenses ?? 0)}</strong>
-            <span>custos e manutenção</span>
-          </div>
-          <div className="digest-row">
-            <span><Icon name="Coins" size={12} /> Resultado</span>
-            <strong className={trendClass(report.deltas.creditos)}>{money(report.deltas.creditos, true)}</strong>
-            <span>saldo do ciclo</span>
-          </div>
-          <div className="digest-row">
-            <span><Icon name="Coins" size={12} /> Caixa</span>
-            <strong>{money(report.cash ?? 0)}</strong>
-            <span>disponível</span>
-          </div>
-        </div>
-        <div>
-          <div className="digest-panel">
-            <h4><Icon name="Check" size={12} /> Concluído</h4>
-            {report.completed.length ? (
-              <ul className="digest-list">{report.completed.map((line, index) => <li key={index}>{line}</li>)}</ul>
-            ) : <p className="muted small">Nenhum projeto concluído neste ciclo.</p>}
-          </div>
-          <div className="digest-panel" style={{ marginTop: 10 }}>
-            <h4><Icon name="Target" size={12} /> Próximo ciclo</h4>
-            <p className="muted small">
-              Resultado projetado: <strong className={trendClass(report.deltas.creditos)}>{money(report.deltas.creditos, true)}</strong>
-            </p>
-          </div>
-        </div>
-      </div>
-      {report.events.length ? (
-        <section className="digest-section">
-          <h4><Icon name="Sparkles" size={12} /> Eventos</h4>
-          {report.events.map((line, index) => <p key={index}>{line}</p>)}
-        </section>
-      ) : null}
-      {report.alerts.length ? (
-        <section className="digest-section digest-section--alert">
-          <h4><Icon name="AlertTriangle" size={12} /> Alertas</h4>
-          {report.alerts.map((line, index) => <p key={index}>{line}</p>)}
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
 function describeEffect(effect: EventEffect): string {
   const parts: string[] = [];
-  // Dinheiro usa a mesma forma curta dos painéis (R$ 1,2 mi); insumos vão em unidades.
+  // Dinheiro usa a mesma forma curta dos painéis (R$ 1,2 mi); insumos vão em negócios.
   const delta = (key: string, value: number) => (
     key === 'creditos'
       ? money(value, true)
@@ -400,43 +326,8 @@ function describeEffect(effect: EventEffect): string {
   }
   if (effect.unrest) parts.push(`desordem ${effect.unrest > 0 ? '+' : ''}${effect.unrest}`);
   if (effect.relations) parts.push(`relações ${effect.relations > 0 ? '+' : ''}${effect.relations}`);
-  if (effect.modifier) parts.push(`${effect.modifier.label} por ${effect.modifier.cycles} ciclos`);
+  if (effect.modifier) parts.push(`${effect.modifier.label} por ${effect.modifier.cycles} meses`);
   return parts.length ? parts.join(' · ') : effect.log;
-}
-
-function TutorialOverlay() {
-  const step = useGameStore((s) => s.tutorialStep);
-  const setStep = useGameStore((s) => s.setTutorialStep);
-  const finish = useGameStore((s) => s.finishTutorial);
-  const setView = useGameStore((s) => s.setView);
-  if (step === null) return null;
-  const data = TUTORIAL_STEPS[Math.min(step, TUTORIAL_STEPS.length - 1)];
-  const last = step >= TUTORIAL_STEPS.length - 1;
-  return (
-    <div className="tutorial-backdrop" role="dialog" aria-modal="true" aria-label={data.title}>
-      <div className="tutorial-card">
-        <div className="tutorial-card__head">
-          <span className="tutorial-card__icon"><Icon name={data.icon} size={22} /></span>
-          <div>
-            <div className="eyebrow">Onboarding · passo {step + 1} de {TUTORIAL_STEPS.length}</div>
-            <h2>{data.title}</h2>
-          </div>
-          <button className="icon-button" onClick={finish} aria-label="Fechar tutorial" type="button"><Icon name="X" size={16} /></button>
-        </div>
-        <p className="tutorial-card__body">{data.body}</p>
-        <div className="tutorial-card__hint"><Icon name="Lightbulb" size={14} /> {data.hint}</div>
-        <div className="tutorial-card__actions">
-          <button className="button button--ghost" onClick={finish} type="button">Pular tutorial</button>
-          <div>
-            <button className="button button--ghost" onClick={() => setView(data.view)} type="button"><Icon name="Eye" size={13} /> Ver tela</button>
-            <button className="button button--primary" onClick={() => { if (last) finish(); else setStep(step + 1); }} type="button">
-              {last ? 'Começar a operar' : 'Próximo'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 function EndGameModal() {
@@ -466,7 +357,7 @@ function EndGameModal() {
     >
       <div className="endgame-card">
         <span className="endgame-card__icon" style={{ color: playerDef.color }}><Icon name={victory ? 'Crown' : 'Flame'} size={38} /></span>
-        <div className="eyebrow">{playerDef.name} · ciclo {game.cycle}</div>
+        <div className="eyebrow">{playerDef.name} · mês {game.cycle}</div>
         <h3>{victory ? 'Liderança consolidada' : 'Fim da companhia'}</h3>
         <p>
           {victory
@@ -477,8 +368,8 @@ function EndGameModal() {
       <div className="endgame-stats">
         <div><span>Pontuação</span><strong>{score}</strong></div>
         <div><span>Posição</span><strong>{rank.name}</strong></div>
-        <div><span>Praças</span><strong>{game.tiles ? Object.values(game.tiles).filter((tile) => tile.owner === game.playerFactionId).length : 0}</strong></div>
-        <div><span>Ciclos</span><strong>{game.cycle}</strong></div>
+        <div><span>Países</span><strong>{game.tiles ? Object.values(game.tiles).filter((tile) => tile.owner === game.playerFactionId).length : 0}</strong></div>
+        <div><span>Meses</span><strong>{game.cycle}</strong></div>
       </div>
       <div className="endgame-rules">
         {parts.slice(0, 4).map((part) => (
@@ -490,7 +381,7 @@ function EndGameModal() {
       </div>
       <div className="endgame-progress">
         <ProgressBar value={score} max={VICTORY_TARGET} tone={victory ? 'teal' : 'gold'} />
-        <small>{score} de {VICTORY_TARGET} pontos de relevância para a vitória</small>
+        <small>{score} de {VICTORY_TARGET} pontos para vencer</small>
       </div>
     </Modal>
   );

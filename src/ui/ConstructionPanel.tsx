@@ -11,6 +11,7 @@ import {
 } from '../game/economy';
 import { tilesOfFaction } from '../game/map';
 import { canBuild } from '../game/commands';
+import { projectDaysLeft, projectProgress } from '../game/time';
 import type { BuildingKey, Tile } from '../game/types';
 import { useGameStore } from '../store/gameStore';
 import { fmt, money } from './format';
@@ -70,15 +71,15 @@ function BuildingCard({ tile, building }: { tile: Tile; building: BuildingKey })
       ) : null}
       {project ? (
         <div className="building-card__progress">
-          <ProgressBar value={Math.max(0, game.cycle - project.startedCycle)} max={Math.max(1, project.completesCycle - project.startedCycle)} tone="teal" thin />
-          <div><span>Conclui no ciclo {project.completesCycle}</span><strong>{Math.max(0, project.completesCycle - game.cycle)} ciclo(s)</strong></div>
+          <ProgressBar value={projectProgress(game, project) * 100} max={100} tone="teal" thin />
+          <div><span>Obra em andamento</span><strong>pronta em {projectDaysLeft(game, project)} dias</strong></div>
         </div>
       ) : level >= 3 ? (
         <div className="building-card__max"><Icon name="Check" size={13} /> Nível máximo alcançado</div>
       ) : (
         <div className="building-card__foot">
           <div>
-            <span className="muted tiny">Próximo nível {next} · {spec.cycles} ciclos</span>
+            <span className="muted tiny">Próximo nível {next} · {spec.cycles} meses</span>
             <Cost cost={spec.cost} stocks={faction.stocks} compact />
           </div>
           <button className="button button--small button--primary" disabled={!check.ok} onClick={() => build(tile.id, building)} type="button">
@@ -115,15 +116,15 @@ export function ConstructionPanel() {
 
   return (
     <ViewShell
-      eyebrow="Gabinete de obras"
-      title="Construção e desenvolvimento"
-      subtitle="Cada praça tem espaços limitados. Melhorar estruturas eleva o desenvolvimento, a receita e a relevância da companhia."
+      eyebrow="Avançado"
+      title="Melhorias do país"
+      subtitle="Logística melhora seus negócios no país. Escritório Central libera mais países. Segurança reduz perdas. Cada card explica em uma frase."
       icon="Hammer"
       actions={<Badge tone={activeProjects.length >= projectSlots ? 'gold' : 'teal'} icon="Hammer">{activeProjects.length}/{projectSlots} projetos</Badge>}
     >
       <div className="construction-layout">
         <aside className="territory-list-panel">
-          <SectionHeader eyebrow="Praças" title="Suas bases" icon="Map" action={<Badge tone="neutral">{owned.length}</Badge>} />
+          <SectionHeader eyebrow="Países" title="Suas bases" icon="Map" action={<Badge tone="neutral">{owned.length}</Badge>} />
           <div className="territory-list">
             {owned.map((tile) => {
               const isActive = activeTile?.id === tile.id;
@@ -136,7 +137,7 @@ export function ConstructionPanel() {
                   </span>
                   <div>
                     <strong>{tile.name}</strong>
-                    <small>{developmentOf(tile)} dev · {TERRAIN[tile.terrain].name}</small>
+                    <small>{developmentOf(tile)} nível · {TERRAIN[tile.terrain].name}</small>
                   </div>
                   <span className={cx('territory-item__slots', tileUsed >= tileSlots && 'is-full')}>{tileUsed}/{tileSlots}</span>
                 </button>
@@ -148,23 +149,23 @@ export function ConstructionPanel() {
             <div className="territory-summary">
               <div className="territory-summary__head">
                 <div>
-                  <div className="eyebrow">Praça selecionada</div>
+                  <div className="eyebrow">País selecionado</div>
                   <h3>{activeTile.name}</h3>
                   <span>{TERRAIN[activeTile.terrain].name} · {NODES[activeTile.node].name}</span>
                 </div>
-                <span className="territory-summary__dev">{developmentOf(activeTile)}<small>dev</small></span>
+                <span className="territory-summary__dev">{developmentOf(activeTile)}<small>nível</small></span>
               </div>
               <div className="territory-summary__stats">
                 <div><span>Espaços livres</span><strong className={free ? 'tone-teal' : 'tone-gold'}>{free}</strong></div>
                 <div><span>População</span><strong>{fmt(activeTile.pop)}</strong></div>
-                <div><span>Desordem</span><strong className={activeTile.unrest >= 50 ? 'tone-red' : 'tone-teal'}>{Math.round(activeTile.unrest)}%</strong></div>
+                <div><span>Insatisfação</span><strong className={activeTile.unrest >= 50 ? 'tone-red' : 'tone-teal'}>{Math.round(activeTile.unrest)}%</strong></div>
                 <div><span>Manutenção</span><strong>{money(prod?.upkeep ?? 0)}</strong></div>
               </div>
               <div className="territory-summary__note">
                 <Icon name="Info" size={12} />
                 {free === 0
                   ? 'Todos os espaços estão ocupados. Melhore a Malha Logística ou pesquise Malha Integrada.'
-                  : `${affordableCount} estrutura(s) disponíveis para construir agora.`}
+                  : `${affordableCount} melhoria(s) que você já pode pagar.`}
               </div>
               <button className="button button--ghost button--block" onClick={() => { selectTile(activeTile.id); setView('map'); }} type="button">
                 <Icon name="MousePointer2" size={13} /> Ver no mapa
@@ -188,7 +189,7 @@ export function ConstructionPanel() {
                   </div>
                   <div>
                     <span className="eyebrow">Manutenção local</span>
-                    <strong>{money(prod?.upkeep ?? 0)} <small>/ciclo</small></strong>
+                    <strong>{money(prod?.upkeep ?? 0)} <small>/mês</small></strong>
                   </div>
                   <div>
                     <span className="eyebrow">Mão de obra</span>
@@ -196,7 +197,7 @@ export function ConstructionPanel() {
                   </div>
                 </div>
                 <ProgressBar value={used} max={slots} tone={free ? 'teal' : 'gold'} thin />
-                <p className="table-note">Cada tipo de estrutura ocupa um espaço, independentemente do nível. O desenvolvimento da praça cresce com níveis construídos e população.</p>
+                <p className="table-note">Cada melhoria ocupa um espaço. Logística também libera mais espaço e dá +4% de receita aos negócios do país por nível.</p>
               </div>
 
               <div className="building-grid">
@@ -205,11 +206,11 @@ export function ConstructionPanel() {
 
               <div className="panel-note">
                 <Icon name="Info" size={14} />
-                <p>Obras ocupam uma vaga de projeto e um espaço da praça. Tecnologias liberam níveis superiores e novos bônus. Verifique a capacidade administrativa antes de expandir.</p>
+                <p>Obras levam meses, com barra de progresso ao vivo. Você pode pausar ou acelerar o tempo no topo.</p>
               </div>
             </>
           ) : (
-            <EmptyState icon="Map" title="Sem praças">Selecione uma praça no mapa para gerenciar construções.</EmptyState>
+            <EmptyState icon="Map" title="Sem países">Entre num país novo pelo mapa para construir aqui.</EmptyState>
           )}
         </div>
       </div>

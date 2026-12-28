@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { createInitialState, exportSave, importSave, loadState, saveState } from '../game/state';
-import { advanceCycle } from '../game/cycle';
+import { advanceDays } from '../game/cycle';
 import { chooseEvent } from '../game/events';
 import { FACTIONS } from '../game/constants';
 import { CITY_BY_ID, PROVINCE_BY_ID, cityById } from '../game/atlas';
+import { cityLabel } from '../game/names';
 import { scoreOf } from '../game/progress';
-import type { CommandResult, CycleReport, FactionId, GameState, ResourceKey, SectorKey, TechId, BuildingKey } from '../game/types';
+import type { CommandResult, CycleReport, FactionId, GameState, ImprovementKey, ResourceKey, SectorKey, TechId, BuildingKey } from '../game/types';
 import {
   closeOperation,
   expandOperation,
@@ -20,6 +21,7 @@ import {
   startExpansion,
   startResearch,
   foundSeat as foundSeatCommand,
+  improveOperation,
 } from '../game/commands';
 
 export type ViewKey =
@@ -60,7 +62,8 @@ export interface SeatDraft {
   plotId: string | null;
   district: 'Centro' | 'Expansão' | 'Periferia' | null;
 }
-export const CYCLE_SECONDS = 14;
+export type GameSpeed = 0 | 1 | 2 | 3;
+export const SPEED_DAYS_PER_SECOND: Record<GameSpeed, number> = { 0: 0, 1: 1, 2: 3, 3: 10 };
 let toastId = 1;
 
 interface GameStore {
@@ -74,9 +77,11 @@ interface GameStore {
   selectedProvinceId: string | null;
   selectedCityId: string | null;
   focusCountryId: string | null;
-  autoPlay: boolean;
-  secondsLeft: number;
+  speed: GameSpeed;
+  lastSpeed: Exclude<GameSpeed, 0>;
   digest: CycleReport | null;
+  viewedCityId: string | null;
+  viewedOperationId: string | null;
   tutorialStep: number | null;
   confirm: ConfirmConfig | null;
   toasts: Toast[];
@@ -105,10 +110,10 @@ interface GameStore {
   focusCountry: (tileId: string | null) => void;
   clearSelection: () => void;
   setView: (view: ViewKey) => void;
-  setAutoPlay: (playing: boolean) => void;
-  toggleAutoPlay: () => void;
-  tick: () => void;
-  advance: () => void;
+  setSpeed: (speed: GameSpeed) => void;
+  togglePause: () => void;
+  advanceDays: (days: number) => void;
+  viewCity: (cityId: string | null, operationId?: string | null) => void;
   dismissDigest: () => void;
   dismissEvent: () => void;
   run: (fn: (state: GameState) => CommandResult, silent?: boolean) => boolean;
@@ -119,6 +124,7 @@ interface GameStore {
   upgradeOperation: (operationId: string) => boolean;
   expandUnitBuild: (operationId: string) => boolean;
   expandUnitBusiness: (operationId: string) => boolean;
+  improveOperation: (operationId: string, key: ImprovementKey) => boolean;
   expandSeat: () => boolean;
   closeOperation: (operationId: string) => boolean;
   gift: (target: FactionId) => boolean;
@@ -187,9 +193,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     selectedProvinceId: null,
     selectedCityId: null,
     focusCountryId: null,
-    autoPlay: false,
-    secondsLeft: CYCLE_SECONDS,
+    speed: 0,
+    lastSpeed: 1,
     digest: null,
+    viewedCityId: null,
+    viewedOperationId: null,
     tutorialStep: null,
     confirm: null,
     toasts: [],
@@ -240,7 +248,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
           false,
         );
         if (!ok) return;
-        set({ screen: 'game', view: 'city', cityMode: 'building' });
+        set({ screen: 'game', view: 'companies', cityMode: 'overview', viewedCityId: draft.cityId, viewedOperationId: null });
         return;
       }
       get().startNewGame(undefined, {
@@ -248,7 +256,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         plotId: draft.plotId,
         district: draft.district,
       });
-      set({ screen: 'game', view: 'city', cityMode: 'building' });
+      set({ screen: 'game', view: 'companies', cityMode: 'overview', viewedCityId: draft.cityId, viewedOperationId: null });
     },
 
     startNewGame: (seed, seat) => {
@@ -258,16 +266,18 @@ export const useGameStore = create<GameStore>()((set, get) => {
         game,
         savedGame: game,
         screen: 'game',
-        view: seat ? 'city' : 'map',
+        view: seat ? 'companies' : 'map',
         // A primeira tela é a companhia: nada selecionado, mapa focado na sede.
         selectedTileId: null,
         focusCountryId: null,
         selectedProvinceId: null,
         selectedCityId: null,
-        autoPlay: false,
-        secondsLeft: CYCLE_SECONDS,
+        speed: 1,
+        lastSpeed: 1,
         digest: null,
-        tutorialStep: game.tutorial.seenIntro ? null : 0,
+        viewedCityId: game.city?.cityId ?? null,
+        viewedOperationId: null,
+        tutorialStep: null,
         confirm: null,
         savedAt: Date.now(),
         eventDismissed: false,
@@ -276,8 +286,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
         'info',
         'Nova campanha',
         seat
-          ? `Sede fundada em ${game.city?.cityName ?? 'sua cidade'}. O distrito ${seat.district} já influencia a economia.`
-          : 'Lisboa aguarda suas decisões. Leia o tutorial para começar.',
+          ? `Sede em ${cityLabel(game.city?.cityName) ?? 'sua cidade'}. Agora abra um negócio pequeno: o tempo já está correndo.`
+          : 'Abra um negócio pequeno e veja o caixa subir todo dia.',
       );
     },
 
@@ -295,10 +305,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
         focusCountryId: null,
         selectedProvinceId: null,
         selectedCityId: null,
-        autoPlay: false,
-        secondsLeft: CYCLE_SECONDS,
+        speed: 0,
         digest: null,
-        tutorialStep: saved.tutorial.seenIntro ? null : 0,
+        viewedCityId: saved.city?.cityId ?? null,
+        viewedOperationId: null,
+        tutorialStep: null,
         confirm: null,
         eventDismissed: false,
       });
@@ -312,7 +323,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         view: 'map',
         digest: null,
         tutorialStep: null,
-        autoPlay: false,
+        speed: 0,
         confirm: null,
       });
     },
@@ -356,56 +367,31 @@ export const useGameStore = create<GameStore>()((set, get) => {
     focusCountry: (tileId) => set({ focusCountryId: tileId }),
     clearSelection: () => set({ selectedTileId: null, selectedProvinceId: null, selectedCityId: null }),
     setView: (view) => set({ view }),
-    setAutoPlay: (playing) => set({ autoPlay: playing }),
-    toggleAutoPlay: () => set((state) => ({ autoPlay: !state.autoPlay })),
+    setSpeed: (speed) => set((state) => ({ speed, lastSpeed: speed === 0 ? state.lastSpeed : speed })),
+    togglePause: () => set((state) => ({ speed: state.speed === 0 ? state.lastSpeed : 0 })),
+    viewCity: (cityId, operationId = null) => set({ viewedCityId: cityId, viewedOperationId: operationId, view: 'city', cityMode: 'overview' }),
 
-    tick: () => {
-      const state = get();
-      const game = state.game;
-      if (!game || game.phase !== 'playing') return;
-      // Os ciclos correm em qualquer tela: abrir Empresas ou Finanças não pausa o jogo.
-      if (!state.autoPlay || state.view === 'settings' || state.digest || state.tutorialStep !== null || state.confirm) return;
-      if (game.pendingEventId) return;
-      if (state.secondsLeft <= 1) {
-        get().advance();
-      } else {
-        set({ secondsLeft: state.secondsLeft - 1 });
-      }
-    },
-
-    advance: () => {
+    advanceDays: (days) => {
       const game = get().game;
-      if (!game) return;
-      if (game.pendingEventId) {
-        set({ eventDismissed: false });
-        notify('warning', 'Evento pendente', 'Resolva o evento antes de encerrar o ciclo.');
+      if (!game || game.phase !== 'playing' || days <= 0) return;
+      if (get().confirm) return;
+      if (game.pendingEventId && game.settings.showDigest) {
+        set({ speed: 0, eventDismissed: false });
         return;
       }
-      const result = advanceCycle(game);
-      if (!result.ok) {
-        notify('error', 'Ciclo bloqueado', result.message);
-        return;
-      }
-      const next = result.state;
-      const report = result.report;
       const previousOffers = new Set(game.offers.map((o) => o.id));
+      const result = advanceDays(game, days);
+      if (!result.ok) return;
+      const next = result.state;
       const newOffers = next.offers.filter((o) => !previousOffers.has(o.id));
-      const ok = persist(next);
-      set({
-        game: next,
-        savedGame: next,
-        secondsLeft: CYCLE_SECONDS,
-        digest: next.phase === 'playing' && next.settings.showDigest && report?.notable && !next.pendingEventId ? report : null,
-        eventDismissed: false,
-        savedAt: ok ? Date.now() : get().savedAt,
-      });
-      if (next.phase === 'playing') {
-        if (newOffers.length) {
-          notify('info', 'Nova proposta diplomática', `${FACTIONS[newOffers[0].from].short} quer negociar. Veja a aba Diplomacia.`);
-        } else if (!report?.notable) {
-          notify('info', `Ciclo ${next.cycle}`, 'O mundo avançou. Seus indicadores foram atualizados.');
-        }
-        if (next.pendingEventId) set({ eventDismissed: false });
+      const monthClosed = next.cycle !== game.cycle;
+      if (monthClosed || next.phase !== 'playing') persist(next);
+      set({ game: next, savedGame: next, savedAt: monthClosed ? Date.now() : get().savedAt });
+      if (result.report?.completed.length) notify('success', 'Pronto!', result.report.completed.join(' · '));
+      if (newOffers.length) notify('info', 'Nova proposta', `${FACTIONS[newOffers[0].from].short} quer um acordo. Veja em Mais → Acordos.`);
+      if (next.pendingEventId && !game.pendingEventId) {
+        set({ eventDismissed: false });
+        if (next.settings.showDigest) set({ speed: 0 });
       }
     },
 
@@ -426,6 +412,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       run((state) => expandUnitBuild(state, state.playerFactionId, operationId)),
     expandUnitBusiness: (operationId) =>
       run((state) => expandUnitBusiness(state, state.playerFactionId, operationId)),
+    improveOperation: (operationId, key) => run((state) => improveOperation(state, state.playerFactionId, operationId, key)),
     expandSeat: () =>
       run((state) => expandSeat(state, state.playerFactionId)),
     closeOperation: (operationId) =>
@@ -458,7 +445,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         next.tutorial.done = true;
         next.tutorial.step = 0;
         persist(next);
-        set({ game: next, savedGame: next, tutorialStep: null, autoPlay: true });
+        set({ game: next, savedGame: next, tutorialStep: null, speed: 1 });
       } else {
         set({ tutorialStep: null });
       }
@@ -496,7 +483,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `management-century-ciclo-${game.cycle}.json`;
+      anchor.download = `management-century-mes-${game.cycle}.json`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -519,12 +506,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
         focusCountryId: null,
         selectedProvinceId: null,
         selectedCityId: null,
-        autoPlay: false,
+        speed: 0,
         tutorialStep: null,
         digest: null,
         savedAt: Date.now(),
       });
-      notify('success', 'Save importado', `Campanha retomada no ciclo ${result.state.cycle}.`);
+      notify('success', 'Save importado', `Campanha retomada no mês ${result.state.cycle}.`);
       return { ok: true, error: null };
     },
 
@@ -533,7 +520,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       if (!game) return;
       const next = structuredClone(game);
       next.settings.showDigest = !next.settings.showDigest;
-      commit(next, next.settings.showDigest ? 'Resumo de ciclo ativado' : 'Resumo de ciclo desativado');
+      commit(next, next.settings.showDigest ? 'O tempo vai pausar em eventos' : 'Eventos não pausam mais o tempo');
     },
   };
 });

@@ -61,7 +61,7 @@ export function ChroniclePanel() {
   const download = () => {
     const lines = [
       'MANAGEMENT CENTURY — registro da campanha',
-      `Seed ${game.seed} · ciclo atual ${game.cycle}`,
+      `Seed ${game.seed} · mês atual ${game.cycle}`,
       '',
       ...[...game.log].reverse().map((entry) => `[c${String(entry.cycle).padStart(2, '0')}] ${KIND_META[entry.kind].label.toUpperCase()} — ${entry.factionId ? `${FACTIONS[entry.factionId].short}: ` : ''}${entry.text}`),
     ];
@@ -140,7 +140,7 @@ export function ChroniclePanel() {
         </div>
       ) : (
         <EmptyState icon="ScrollText" title="Nada registrado com esse filtro">
-          O registro cresce conforme a companhia opera. Avance ciclos, construa, negocie e abra unidades para gerar registros.
+          O registro cresce conforme a companhia opera. Avance meses, construa, negocie e abra negócios para gerar registros.
         </EmptyState>
       )}
     </ViewShell>

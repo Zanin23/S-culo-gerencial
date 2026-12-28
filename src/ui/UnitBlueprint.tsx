@@ -2,7 +2,7 @@ import { HQ_STAGES, SECTORS } from '../game/constants';
 import type { SectorKey } from '../game/types';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Maquetes isométricas das unidades e da sede.
+// Maquetes isométricas das negócios e da sede.
 //
 // O mesmo desenho acompanha a evolução comprada no painel: mais módulos,
 // construção mais alta, anexos do ramo de negócio e a sede vira torre. É SVG
@@ -136,7 +136,7 @@ export interface UnitBlueprintProps {
   className?: string;
 }
 
-/** Maquete da unidade: módulos, altura construída e anexos do ramo. */
+/** Maquete da negócio: módulos, altura construída e anexos do ramo. */
 export function UnitBlueprint({ sector, units, build, range, className }: UnitBlueprintProps) {
   const def = SECTORS[sector];
   const accent = def.color;
@@ -165,7 +165,7 @@ export function UnitBlueprint({ sector, units, build, range, className }: UnitBl
     ),
   });
 
-  // Módulos: a unidade nasce com um bloco pequeno e cresce em número e altura.
+  // Módulos: a negócio nasce com um bloco pequeno e cresce em número e altura.
   for (let index = 0; index < modules; index += 1) {
     const cx = startX + index * spacing;
     const variation = index % 2 === 0 ? 0 : 1.6;
@@ -205,7 +205,7 @@ export function UnitBlueprint({ sector, units, build, range, className }: UnitBl
               </g>
             );
           })}
-          {/* Cobertura técnica: pequeno volume e antena quando a unidade cresce. */}
+          {/* Cobertura técnica: pequeno volume e antena quando a negócio cresce. */}
           {level >= 2 ? (
             <IsoBox cx={cx - 1.5} cy={-1} w={4.5} d={4} h={2.4} z={height + variation} top={shade(accent, 0.12)} right={shade(accent, -0.12)} left={shade(accent, -0.32)} />
           ) : null}

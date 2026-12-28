@@ -3,6 +3,7 @@ import { CITIES, GLOBAL_CITIES, PROVINCE_BY_ID, type CountryDetail, type Shapes 
 import { FACTIONS, TERRAIN } from '../game/constants';
 import { cityLabel } from '../game/names';
 import type { FactionId, Tile } from '../game/types';
+import type { PlayerPlace } from '../game/places';
 import { cx } from './primitives';
 
 // Mapa 2D de contingência (e alternativa acessível): projeção equirretangular.
@@ -57,6 +58,8 @@ export interface FlatAtlasProps {
   playerId: FactionId;
   claimable: Set<string>;
   showCities: boolean;
+  places?: PlayerPlace[];
+  onOpenPlace?: (place: PlayerPlace) => void;
   onSelectCountry: (id: string, focus: boolean) => void;
   onSelectProvince: (id: string) => void;
   onSelectCity: (id: string) => void;
@@ -79,6 +82,8 @@ export const FlatAtlas = forwardRef<FlatAtlasHandle, FlatAtlasProps>(function Fl
   playerId,
   claimable,
   showCities,
+  places = [],
+  onOpenPlace,
   onSelectCountry,
   onSelectProvince,
   onSelectCity,
@@ -288,6 +293,17 @@ export const FlatAtlas = forwardRef<FlatAtlasHandle, FlatAtlasProps>(function Fl
           >
             <title>{cityLabel(city.name)}</title>
           </circle>
+        );
+      })}
+      {places.map((place) => {
+        const x = place.lon + 180;
+        const y = 90 - place.lat;
+        return (
+          <g key={place.id} onClick={(event) => { event.stopPropagation(); onOpenPlace?.(place); }} style={{ cursor: 'pointer' }}>
+            <circle cx={x} cy={y} r={2.4 / view.k} fill={place.kind === 'sede' ? '#f59e0b' : '#10b981'} stroke="#ffffff" strokeWidth={0.7 / view.k} />
+            <text x={x} y={y - 3.4 / view.k} fontSize={3.4 / view.k} textAnchor="middle" fill="#0f2a3d" stroke="#ffffff" strokeWidth={0.9 / view.k} paintOrder="stroke" style={{ fontWeight: 800 }}>{place.label}</text>
+            <title>{place.label} — clique para ver a cidade</title>
+          </g>
         );
       })}
     </svg>

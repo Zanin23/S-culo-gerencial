@@ -17,6 +17,7 @@ import { loadDetailCities, subscribeDetailCities } from '../../game/detailCities
 import { FACTIONS, TERRAIN } from '../../game/constants';
 import { cityLabel } from '../../game/names';
 import type { FactionId, TerrainKey, Tile } from '../../game/types';
+import type { PlayerPlace } from '../../game/places';
 import { cx } from '../primitives';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,6 +74,8 @@ export interface IllustratedAtlasProps {
   playerId: FactionId;
   claimable: Set<string>;
   showCities: boolean;
+  places?: PlayerPlace[];
+  onOpenPlace?: (place: PlayerPlace) => void;
   reducedMotion?: boolean;
   onSelectCountry: (id: string, focus: boolean) => void;
   onSelectProvince: (id: string) => void;
@@ -581,6 +584,8 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
   playerId,
   claimable,
   showCities,
+  places = [],
+  onOpenPlace,
   reducedMotion,
   onSelectCountry,
   onSelectProvince,
@@ -867,7 +872,7 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
       if (chosen) visible.unshift(chosen);
     }
     if (view.k > 1.9) return visible;
-    // Despoluição: no mundo inteiro só um marcador a cada ~5 unidades.
+    // Despoluição: no mundo inteiro só um marcador a cada ~5 negócios.
     const thin: AtlasCity[] = [];
     for (const city of visible) {
       if (thin.some((other) => Math.abs(other.lon - city.lon) < 7.5 && Math.abs(other.lat - city.lat) < 4.6)) continue;
@@ -1144,6 +1149,20 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
             ))}
           </g>
         )}
+
+        <g className="atlas-my-places">
+          {places.map((place) => {
+            const x = place.lon + 180;
+            const y = 90 - place.lat;
+            return (
+              <g key={place.id} className="atlas-my-place" onClick={(event) => { event.stopPropagation(); onOpenPlace?.(place); }} style={{ cursor: 'pointer' }}>
+                <circle cx={x} cy={y} r={2.4 * unit} fill={place.kind === 'sede' ? '#f59e0b' : '#10b981'} stroke="#ffffff" strokeWidth={0.7 * unit} />
+                <text x={x} y={y - 3.4 * unit} fontSize={3.4 * unit} textAnchor="middle" fill="#0f2a3d" stroke="#ffffff" strokeWidth={0.9 * unit} paintOrder="stroke" style={{ fontWeight: 800 }}>{place.label}</text>
+                <title>{place.label} — clique para ver a cidade</title>
+              </g>
+            );
+          })}
+        </g>
 
         {/* Destaque do território selecionado */}
         {selectedCountryId && paths[selectedCountryId] && (

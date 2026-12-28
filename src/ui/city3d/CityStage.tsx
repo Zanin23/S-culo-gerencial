@@ -14,6 +14,8 @@ export interface CityStageProps {
   floor?: number;
   /** Estágio da sede (0–3): muda a altura e os detalhes da maquete. */
   stage?: number;
+  markerLabel?: string;
+  timeScale?: number;
   showMinimap?: boolean;
   onPickPlot?: (plot: CityPlot) => void;
   onEnterBuilding?: () => void;
@@ -193,7 +195,7 @@ function WaterMask({ plan }: { plan: CityPlan }) {
   return <g>{rows}</g>;
 }
 
-/** Parques e praças na planta 2D, agrupados por linha para ficar leve. */
+/** Parques e países na planta 2D, agrupados por linha para ficar leve. */
 function ParkMask({ plan }: { plan: CityPlan }) {
   const rows: React.ReactNode[] = [];
   const step = 4;
@@ -255,6 +257,8 @@ export function CityStage({
   onHoverPlot,
   floor = 4,
   stage = 0,
+  markerLabel,
+  timeScale = 1,
   children,
   className,
 }: CityStageProps) {
@@ -321,8 +325,10 @@ export function CityStage({
 
   useEffect(() => {
     if (!sceneRef.current || !selectedPlot) return;
-    sceneRef.current.setHq(selectedPlot, stage);
-  }, [selectedPlot, stage, active]);
+    sceneRef.current.setHq(selectedPlot, stage, markerLabel);
+  }, [selectedPlot, stage, markerLabel, active]);
+
+  useEffect(() => { sceneRef.current?.setTimeScale(timeScale); }, [timeScale, active]);
 
   useEffect(() => {
     sceneRef.current?.setMode(mode);

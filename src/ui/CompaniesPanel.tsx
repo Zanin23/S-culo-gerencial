@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { cityById, citiesOf } from '../game/atlas';
-import { FACTIONS, SECTOR_ORDER, SECTORS } from '../game/constants';
+import { SECTOR_ORDER, SECTORS } from '../game/constants';
 import { techEffects } from '../game/economy';
 import { tilesOfFaction } from '../game/map';
 import {
@@ -20,9 +20,12 @@ import {
   operationOutput,
   operationsOf,
   operationsSummary,
+  paybackMonths,
   rangeLevel,
 } from '../game/operations';
 import { scoreOf } from '../game/progress';
+import { playerPlaces } from '../game/places';
+import { cityLabel } from '../game/names';
 import type { SectorKey } from '../game/types';
 import { useGameStore } from '../store/gameStore';
 import { fmt, money, trendClass } from './format';
@@ -38,6 +41,7 @@ export function CompaniesPanel() {
   const upgradeOperation = useGameStore((s) => s.upgradeOperation);
   const closeOperation = useGameStore((s) => s.closeOperation);
   const setView = useGameStore((s) => s.setView);
+  const viewCity = useGameStore((s) => s.viewCity);
   const playerId = game.playerFactionId;
   const player = game.factions[playerId];
   const tech = techEffects(player);
@@ -53,8 +57,8 @@ export function CompaniesPanel() {
   const detailReady = useSyncExternalStore(subscribeDetailCities, detailCitiesReady, () => false);
   useEffect(() => { void loadDetailCities(); }, []);
 
-  const [countryId, setCountryId] = useState(() => tiles[0]?.id ?? '');
-  const [sector, setSector] = useState<SectorKey>('varejo');
+  const [countryId, setCountryId] = useState(() => game.city?.countryId ?? tiles[0]?.id ?? '');
+  const [sector, setSector] = useState<SectorKey>('quiosque');
   const cities = useMemo(() => {
     if (!countryId) return [];
     const ranked = citiesOf(countryId).slice().sort((a, b) => b.pop - a.pop);
@@ -77,8 +81,8 @@ export function CompaniesPanel() {
   const city = cityById(cityId);
   const cost = city ? operationCost(city, sector, 1) : null;
   const blockReason = city
-    ? canOpenOperation(game, playerId, city.id, relevance) ?? canOpenSector(game, playerId, city.id, sector, relevance)
-    : 'Escolha uma cidade para abrir a unidade.';
+    ? canOpenOperation(game, playerId, city.id, relevance) ?? canOpenSector(game, playerId, city.id, sector, relevance) ?? (cost && player.stocks.creditos < cost.creditos ? `Faltam ${money(cost.creditos - player.stocks.creditos)} no caixa.` : null)
+    : 'Escolha uma cidade.';
   const projected = city && !blockReason ? operationOutput(game, {
     id: 'preview',
     cityId: city.id,
@@ -88,7 +92,7 @@ export function CompaniesPanel() {
     units: 1,
     openedCycle: game.cycle,
   }, tech.operationsMult) : null;
-  // A prévia não está em `game.operations`: soma a unidade nova à concorrência local.
+  // A prévia não está em `game.operations`: soma a negócio nova à concorrência local.
   const rivalsUnits = game.operations.filter((op) => op.cityId === city?.id).reduce((sum, op) => sum + op.units, 0);
   const projectedShare = city ? 1 / (rivalsUnits + LOCAL_MARKET_UNITS + 1) : 0;
 
@@ -110,51 +114,64 @@ export function CompaniesPanel() {
 
   return (
     <ViewShell
-      eyebrow="Portfólio de negócios"
-      title="Sua companhia"
-      subtitle="Cada unidade é um negócio aberto numa cidade real. Compre mais unidades na mesma praça, diversifique em novos ramos e deixe a companhia crescer de pequena operação a grupo relevante."
+      eyebrow="Abrir negócio → lucrar todo mês → melhorar"
+      title="Meus negócios"
+      subtitle="Comece pequeno, veja o lucro entrar todo dia e abra negócios maiores conforme libera. Cada card mostra custo, lucro por mês e payback."
       icon="Building2"
-      actions={<Badge tone="gold" icon="Coins">{money(summary.net, true)}/ciclo</Badge>}
+      actions={<Badge tone="gold" icon="Coins">{money(summary.net, true)}/mês nos negócios</Badge>}
     >
       <div className="summary-grid summary-grid--4">
         <div className="summary-card">
-          <span className="summary-card__label"><Icon name="Store" size={14} /> Unidades</span>
-          <strong>{summary.units}</strong>
-          <span className="summary-card__delta">{operations.length} operaç{operations.length === 1 ? 'ão' : 'ões'} · {countries} {countries === 1 ? 'país' : 'países'}</span>
-          <small>Até {MAX_UNITS_PER_CITY} unidades por cidade, cada uma com seu custo.</small>
+          <span className="summary-card__label"><Icon name="Store" size={14} /> Negócios</span>
+          <strong>{operations.length}</strong>
+          <span className="summary-card__delta">{countries} {countries === 1 ? 'país' : 'países'} com negócio</span>
+          <small>Um negócio por cidade. Amplie o tamanho dele em Melhorias.</small>
         </div>
         <div className="summary-card summary-card--gold">
           <span className="summary-card__label"><Icon name="TrendingUp" size={14} /> Receita</span>
           <strong>{money(summary.revenue)}</strong>
-          <span className="summary-card__delta">por ciclo</span>
+          <span className="summary-card__delta">por mês</span>
           <small>{money(summary.upkeep)} de manutenção, {money(summary.supply)} de insumos e {money(summary.operating)} de operação.</small>
         </div>
         <div className="summary-card">
           <span className="summary-card__label"><Icon name="Coins" size={14} /> Resultado</span>
           <strong className={cx(trendClass(summary.net))}>{money(summary.net, true)}</strong>
           <span className="summary-card__delta">margem de {Math.round(marginPct * 100)}%</span>
-          <small>Fora daqui ficam salários e a estrutura da companhia.</small>
+          <small>Sem contar salários e melhorias do país.</small>
         </div>
         <div className="summary-card">
           <span className="summary-card__label"><Icon name="Handshake" size={14} /> Participação</span>
           <strong>{Math.round(averageOperationShare(game, playerId) * 100)}%</strong>
           <span className="summary-card__delta">nos mercados ativos</span>
-          <small>Rivais dividem o mercado; mais unidades, mais fatia.</small>
+          <small>Rivais dividem o mercado; negócio maior pega fatia maior.</small>
+        </div>
+      </div>
+
+      <div className="view-card">
+        <SectionHeader eyebrow="Sede + negócios" title="Meus lugares" icon="MapPin" />
+        <div className="places-list">
+          {playerPlaces(game).map((place) => (
+            <button key={place.id} type="button" className="place-card" onClick={() => viewCity(place.cityId, place.operationId ?? null)}>
+              <Badge tone={place.kind === 'sede' ? 'gold' : 'teal'} icon={place.kind === 'sede' ? 'Landmark' : 'Store'}>{place.kind === 'sede' ? 'Sede' : 'Negócio'}</Badge>
+              <strong>{place.label}</strong>
+              <small>{place.detail} · {place.countryName}. Clique para ver a cidade.</small>
+            </button>
+          ))}
         </div>
       </div>
 
       <div className="view-card">
         <SectionHeader
-          eyebrow="Portfólio"
-          title={operations.length ? 'Unidades da companhia' : 'Nenhuma unidade aberta'}
+          eyebrow="Seus negócios"
+          title={operations.length ? 'Negócios abertos' : 'Nenhum negócio aberto ainda'}
           icon="Store"
           action={
             operations.length ? (
               <button className="text-button" type="button" onClick={() => setView('units')}>
-                Construção e expansões <Icon name="ChevronRight" size={13} />
+                Melhorar negócios <Icon name="ChevronRight" size={13} />
               </button>
             ) : (
-              <span className="muted tiny">{FACTIONS[playerId].short} · {game.cycle}º ciclo</span>
+              <span className="muted tiny">Comece pelo carrinho ou café</span>
             )
           }
         />
@@ -175,7 +192,7 @@ export function CompaniesPanel() {
                     <strong>{host?.name ?? operation.cityId}</strong>
                     <small>{meta.name} · {country?.name ?? operation.countryId} · {fmt(host?.pop ?? 0)} hab</small>
                     <small className="ops-row__build">
-                      obra {buildLevel(operation) + 1}/4 · ramo {rangeLevel(operation) + 1}/4
+                      prédio {buildLevel(operation)}/3 · novidades {rangeLevel(operation)}/3
                     </small>
                   </div>
                   <div className="ops-row__share">
@@ -189,7 +206,7 @@ export function CompaniesPanel() {
                     <small>−{money(out.upkeep + out.supply + out.operating)}</small>
                   </div>
                   <div className="ops-row__level">
-                    <span className="muted tiny">unidades</span>
+                    <span className="muted tiny">tamanho</span>
                     <strong>{operation.units} / {MAX_UNITS_PER_CITY}</strong>
                   </div>
                   <div className="ops-row__actions">
@@ -197,11 +214,13 @@ export function CompaniesPanel() {
                       className="button button--tiny"
                       type="button"
                       disabled={operation.units >= MAX_UNITS_PER_CITY || !host || !upgradeCost || player.stocks.creditos < upgradeCost.creditos}
-                      title={upgradeCost ? `Comprar unidade por ${money(upgradeCost.creditos)}` : undefined}
+                      title={upgradeCost ? `Ampliar tamanho por ${money(upgradeCost.creditos)}` : undefined}
                       onClick={() => upgradeOperation(operation.id)}
                     >
-                      {operation.units >= MAX_UNITS_PER_CITY ? 'Máximo' : `Comprar +1`}
+                      {operation.units >= MAX_UNITS_PER_CITY ? 'Máximo' : 'Ampliar'}
                     </button>
+                    <button className="button button--tiny" type="button" onClick={() => host && viewCity(host.id, operation.id)}>Ver cidade</button>
+                    <button className="button button--tiny" type="button" onClick={() => setView('units')}>Melhorar</button>
                     <button
                       className="button button--tiny button--ghost"
                       type="button"
@@ -212,7 +231,7 @@ export function CompaniesPanel() {
                   </div>
                   {operation.units < MAX_UNITS_PER_CITY && upgradeCost ? (
                     <span className="ops-row__cost muted tiny">
-                      próxima unidade: <b>{money(upgradeCost.creditos)}</b>
+                      ampliar tamanho: <b>{money(upgradeCost.creditos)}</b> · lucro atual <b>{money(out.net, true)}/mês</b>
                     </span>
                   ) : null}
                 </div>
@@ -221,21 +240,20 @@ export function CompaniesPanel() {
           </div>
         ) : (
           <p className="muted small">
-            Abra a primeira unidade abaixo. Uma fazenda custa pouco e cobre a operação; o varejo cresce
-            com cidades grandes e o porto melhora o escoamento de todo o país.
+Abra o primeiro negócio abaixo: carrinho de comida ou café na cidade da sede. É barato e já lucra todo dia.
           </p>
         )}
       </div>
 
       <div className="view-card">
-        <SectionHeader eyebrow="Expansão" title="Abrir nova unidade" icon="Plus" />
+        <SectionHeader eyebrow="Catálogo" title="Abrir novo negócio" icon="Plus" />
         <div className="ops-open">
           <label className="ops-field">
             <span className="eyebrow">País</span>
             <select value={countryId} onChange={(event) => setCountryId(event.target.value)}>
               {tiles.length ? tiles.map((tile) => (
                 <option key={tile.id} value={tile.id}>{tile.name}</option>
-              )) : <option value="">Nenhuma praça com licença</option>}
+              )) : <option value="">Nenhum país com licença</option>}
             </select>
           </label>
           <label className="ops-field">
@@ -243,51 +261,50 @@ export function CompaniesPanel() {
             <select value={cityId} onChange={(event) => setCityId(event.target.value)} disabled={!cities.length}>
               {cities.length ? cities.map((option) => (
                 <option key={option.id} value={option.id}>
-                  {option.name} · {fmt(option.pop)} hab{game.city?.cityId === option.id ? ' · sede' : ''}
+                  {cityLabel(option.name)} · {fmt(option.pop)} hab{game.city?.cityId === option.id ? ' · sede' : ''}
                 </option>
               )) : <option value="">Nenhuma cidade livre nesta lista</option>}
             </select>
           </label>
           <div className="ops-field ops-field--wide">
-            <span className="eyebrow">Ramo de negócio</span>
-            <div className="ops-sectors">
+            <span className="eyebrow">Tipo de negócio — do pequeno ao gigante</span>
+            <div className="catalog-grid">
               {SECTOR_ORDER.map((key) => {
                 const def = SECTORS[key];
-                const locked = relevance + 1e-9 < def.relevance;
+                const locked = operations.length < def.unlockBusinesses || relevance < def.relevance;
+                const preview = city ? operationOutput(game, { id:'preview', cityId:city.id, countryId:city.countryId, factionId:playerId, sector:key, units:1, openedCycle:game.cycle }, tech.operationsMult) : null;
+                const cardCost = city ? operationCost(city, key, 1).creditos : def.cost;
+                const payback = preview ? paybackMonths(cardCost, preview.net) : null;
                 return (
-                  <button
-                    key={key}
-                    type="button"
-                    className={cx('ops-sector', sector === key && 'is-active', locked && 'is-locked')}
-                    onClick={() => setSector(key)}
-                    title={locked ? `${def.description} Exige relevância ${def.relevance}.` : def.description}
-                  >
-                    <Icon name={def.icon} size={15} />
-                    <span>{def.short}</span>
-                    {locked ? <small className="ops-sector__lock"><Icon name="Lock" size={9} />{def.relevance}</small> : null}
+                  <button key={key} type="button" className={cx('catalog-card', sector === key && 'is-active', locked && 'is-locked')} onClick={() => setSector(key)}>
+                    <Icon name={def.icon} size={20} />
+                    <strong>{def.name}</strong>
+                    <small>{def.description}</small>
+                    <small>Custa <b>{money(cardCost)}</b>{preview ? <> · lucra <b>{money(preview.net, true)}/mês</b>{payback ? <> · se paga em <b>{payback.toFixed(1).replace('.', ',')} meses</b></> : null}</> : null}</small>
+                    {locked ? <small><Icon name="Lock" size={10} /> {operations.length < def.unlockBusinesses ? `Libera com ${def.unlockBusinesses} negócios abertos (você tem ${operations.length})` : `Precisa de ${def.relevance} pontos (você tem ${Math.round(relevance)})`}</small> : <small className="catalog-card__money">Liberado</small>}
                   </button>
                 );
               })}
             </div>
           </div>
           <p className="ops-hint">
-            {SECTORS[sector].description} A lista mostra as {MAX_CITIES} maiores cidades do país — a sede sempre aparece.
+            {SECTORS[sector].description} Cidade maior = mercado maior, mas abrir custa mais.
           </p>
           {city ? (
             <div className="ops-preview">
-              <span><Icon name="Map" size={13} /> Mercado local de <strong>{money(cityMarketSize(city))}/ciclo</strong></span>
+              <span><Icon name="Map" size={13} /> Mercado da cidade: <strong>{money(cityMarketSize(city))}/mês</strong></span>
               <span><Icon name="Users" size={13} /> {fmt(city.pop)} habitantes</span>
-              <span><Icon name="Store" size={13} /> sua fatia estimada: <strong>{Math.round(projectedShare * 100)}%</strong></span>
+              <span><Icon name="Store" size={13} /> sua fatia do mercado: <strong>{Math.round(projectedShare * 100)}%</strong></span>
               {rivals.length ? (
                 <span className="tone-red"><Icon name="AlertTriangle" size={13} /> {rivals.length} companhia(s) já operam aqui</span>
               ) : (
                 <span className="tone-teal"><Icon name="Check" size={13} /> sem rivais na cidade</span>
               )}
               {projected ? (
-                <span><Icon name="Coins" size={13} /> projeção: <strong className="tone-teal">{money(projected.net, true)}</strong>/ciclo</span>
+                <span><Icon name="Coins" size={13} /> lucro: <strong className="tone-teal">{money(projected.net, true)}</strong>/mês</span>
               ) : null}
               {projected && cost && projected.net > 0 ? (
-                <span><Icon name="RotateCcw" size={13} /> retorno do imóvel em <strong>~{Math.max(1, Math.round(cost.creditos / projected.net))} ciclos</strong></span>
+                <span><Icon name="RotateCcw" size={13} /> se paga em <strong>~{(cost.creditos / projected.net).toFixed(1).replace('.', ',')} meses</strong></span>
               ) : null}
             </div>
           ) : null}
@@ -300,7 +317,7 @@ export function CompaniesPanel() {
               disabled={!city || !cost || Boolean(blockReason)}
               onClick={() => city && openOperation(city.id, sector)}
             >
-              <Icon name="Plus" size={15} /> Abrir unidade
+              <Icon name="Plus" size={15} /> Abrir {SECTORS[sector].short}
             </button>
           </div>
         </div>

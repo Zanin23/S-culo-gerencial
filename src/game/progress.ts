@@ -35,10 +35,10 @@ export function scoreParts(state: GameState, factionId: FactionId): ScorePart[] 
         }, 0) / eco.operationCount
     : 0;
   return [
-    { label: 'Praças', value: Math.round(tiles.length * 2.5), detail: `${tiles.length} praças licenciadas` },
-    { label: 'Unidades', value: units * 3 + Math.round(share * 20), detail: `${units} unidades · ${Math.round(share * 100)}% de participação` },
-    { label: 'Receita', value: Math.round(eco.operationRevenue / 250_000), detail: `${reaisShort(eco.operationRevenue)}/ciclo em unidades` },
-    { label: 'Estrutura', value: Math.round(devSum * 0.22), detail: `${devSum} de desenvolvimento` },
+    { label: 'Países', value: Math.round(tiles.length * 2.5), detail: `${tiles.length} países com licença` },
+    { label: 'Negócios', value: units * 3 + Math.round(share * 20), detail: `${units} negócios · ${Math.round(share * 100)}% do mercado nas suas cidades` },
+    { label: 'Receita', value: Math.round(eco.operationRevenue / 250_000), detail: `${reaisShort(eco.operationRevenue)}/mês nos negócios` },
+    { label: 'Melhorias do país', value: Math.round(devSum * 0.22), detail: `${devSum} de nível das cidades` },
     { label: 'Tecnologia', value: faction.techs.length * 8, detail: `${faction.techs.length} × 8` },
     { label: 'Caixa', value: Math.min(10, Math.round(faction.stocks.creditos / 2_500_000)), detail: `${reaisShort(faction.stocks.creditos)} (máx. 10)` },
     { label: 'Parcerias', value: pacts * 6, detail: `${pacts} acordos ativos` },

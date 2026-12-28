@@ -79,7 +79,7 @@ import {
   Wheat,
   Wrench,
   X,
-  Zap,
+  Zap, Utensils, Coffee, UtensilsCrossed, Pill, Dumbbell, ShoppingBasket, BriefcaseBusiness, BedDouble, ShoppingBag, Megaphone, FastForward, ChevronsRight, MapPin,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -91,7 +91,7 @@ const ICONS: Record<string, LucideIcon> = {
   Network, Package, Pause, Pickaxe, Play, Plus, RotateCcw, Route, Save, Scale, ScrollText,
   Activity, Database, DoorOpen, Fingerprint, Search, Sparkles, Trash2, Trees, BookOpen, Keyboard, FileJson, RefreshCcw, ShieldCheck,
   Settings, Shield, Ship, SkipForward, Store, Sun, Swords, Target, TrainFront, TrendingDown,
-  TrendingUp, Truck, Upload, Users, Wheat, Wrench, X, Zap,
+  TrendingUp, Truck, Utensils, Coffee, UtensilsCrossed, Pill, Dumbbell, ShoppingBasket, BriefcaseBusiness, BedDouble, ShoppingBag, Megaphone, FastForward, ChevronsRight, MapPin, Upload, Users, Wheat, Wrench, X, Zap,
 };
 
 export interface IconProps {

@@ -23,9 +23,9 @@ describe('save com o novo nome do jogo', () => {
   it('grava na chave de MANAGEMENT CENTURY', () => {
     const storage = memoryStorage();
     expect(saveState(state(), storage)).toBe(true);
-    expect(storage.getItem('management-century.save.v6')).toBeTruthy();
+    expect(storage.getItem('management-century.save.v7')).toBeTruthy();
     expect(storage.getItem('tessera.save.v2')).toBeNull();
-    expect(SAVE_KEY).toBe('management-century.save.v6');
+    expect(SAVE_KEY).toBe('management-century.save.v7');
   });
 
   it('migra a campanha salva como TESSERA e libera a chave antiga', () => {
@@ -58,7 +58,7 @@ describe('save com o novo nome do jogo', () => {
     const result = loadState(storage);
     expect(result.error).toBeNull();
     const migrated = result.state!;
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.operations[0].units).toBe(3);
     expect(migrated.operations[0].sector).toBe('porto');
     expect((migrated.operations[0] as unknown as Record<string, unknown>).level).toBeUndefined();
@@ -114,7 +114,7 @@ describe('save com o novo nome do jogo', () => {
     storage.setItem('management-century.save.v5', JSON.stringify(legacy));
     const migrated = loadState(storage).state!;
 
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.factions.concordia.stocks.creditos).toBe(8_400_000);
     expect(migrated.market.prices.alimentos).toBe(22_000);
     expect(migrated.market.previous.bens).toBe(26_000);
@@ -144,7 +144,7 @@ describe('save com o novo nome do jogo', () => {
     const result = loadState(storage);
     expect(result.error).toBeNull();
     const migrated = result.state!;
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.operations).toEqual([]);
     expect(migrated.factions.concordia.deficitCycles).toBe(0);
     expect((migrated.factions.concordia as unknown as Record<string, unknown>).military).toBeUndefined();
@@ -172,11 +172,11 @@ describe('save com o novo nome do jogo', () => {
     const result = loadState(storage);
     expect(result.error).toBeNull();
     const migrated = result.state!;
-    expect(migrated.version).toBe(6);
+    expect(migrated.version).toBe(7);
     expect(migrated.operations[0].build).toBe(0);
     expect(migrated.operations[0].range).toBe(0);
     expect(migrated.city?.build).toBe(0);
-    // A campanha antiga continua jogável e é regravada já no formato v6.
+    // A campanha antiga continua jogável e é regravada já no formato v7.
     expect(storage.getItem(SAVE_KEY)).toBeTruthy();
     expect(storage.getItem('management-century.save.v4')).toBeNull();
   });

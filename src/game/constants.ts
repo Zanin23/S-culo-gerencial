@@ -19,11 +19,11 @@ import type {
 export const GAME = {
   id: 'management-century',
   name: 'MANAGEMENT CENTURY',
-  subtitle: 'Companhias, mercado e relevância',
+  subtitle: 'Abra negócios, lucre todo mês e vire o maior grupo',
   world: 'Terra · Mercado global',
   tagline: 'Todo mercado é uma decisão.',
-  version: 6,
-  saveVersion: 6,
+  version: 7,
+  saveVersion: 7,
   baseProjectSlots: 2,
   baseAdminCapacity: 4,
   maxBuildingLevel: 3,
@@ -56,11 +56,11 @@ export interface ResourceMeta {
 export const RESOURCES: Record<ResourceKey, ResourceMeta> = {
   creditos: {
     key: 'creditos', label: 'Dinheiro', short: 'R$', icon: 'Coins', color: '#e4bd72',
-    description: 'Caixa da companhia. Paga unidades, obras, P&D e licenças de mercado.',
+    description: 'Caixa da companhia. Paga negócios, obras, P&D e licenças de mercado.',
   },
   alimentos: {
     key: 'alimentos', label: 'Alimentos', short: 'Al', icon: 'Wheat', color: '#82c97c',
-    description: 'Abastece as cidades. Escassez pressiona custos, desordem e produtividade.',
+    description: 'Abastece as cidades. Escassez pressiona custos, insatisfação e produtividade.',
   },
   energia: {
     key: 'energia', label: 'Energia', short: 'En', icon: 'Zap', color: '#6cc8e8',
@@ -184,35 +184,35 @@ export interface BuildingDef {
 
 const b = (
   credits: number, materias: number, energia: number, bens: number, cycles: number,
-): BuildingLevel => ({ cost: { creditos: credits, materias, energia, bens }, cycles });
+): BuildingLevel => ({ cost: { creditos: Math.round(credits * 0.55), materias, energia, bens }, cycles });
 
 export const BUILDINGS: Record<BuildingKey, BuildingDef> = {
   fazenda: {
     key: 'fazenda', name: 'Agroindústria', short: 'Agro', icon: 'Wheat',
     category: 'Agro', accent: '#82c97c',
-    description: 'Unidades agrícolas que abastecem as cidades e sustentam a operação.',
+    description: 'Produção de alimentos para vender nas cidades do país.',
     levels: [b(3_200_000, 6, 3, 0, 2), b(5_800_000, 11, 5, 0, 3), b(9_600_000, 18, 9, 0, 4)],
     production: { alimentos: 8 }, consumption: {}, upkeep: { creditos: 42_000 }, jobs: 7,
     terrainBonus: { nodes: ['fertil'], terrains: ['planicie'], label: 'produção agrícola', multiplier: 0.5 },
-    techUnlock: { 3: 'ec2' }, effect: '≈ R$ 230 mil/ciclo por nível em alimentos.',
+    techUnlock: { 3: 'ec2' }, effect: '≈ R$ 230 mil/mês por nível em alimentos.',
   },
   extratora: {
-    key: 'extratora', name: 'Unidades de Extração', short: 'Extração', icon: 'Pickaxe',
+    key: 'extratora', name: 'Extração de insumos', short: 'Extração', icon: 'Pickaxe',
     category: 'Insumos', accent: '#c7a17b',
     description: 'Minas e serrarias mecanizadas que transformam o subsolo em insumo produtivo.',
     levels: [b(5_400_000, 10, 5, 0, 2), b(9_400_000, 18, 9, 0, 3), b(15_000_000, 29, 14, 0, 4)],
     production: { materias: 7 }, consumption: {}, upkeep: { creditos: 74_000 }, jobs: 8,
     terrainBonus: { nodes: ['minerio'], terrains: ['montanha', 'colina'], label: 'insumos', multiplier: 0.4 },
-    techUnlock: { 3: 'in1' }, effect: '≈ R$ 365 mil/ciclo por nível em insumos.',
+    techUnlock: { 3: 'in1' }, effect: '≈ R$ 365 mil/mês por nível em insumos.',
   },
   usina: {
     key: 'usina', name: 'Centro de Distribuição', short: 'Distribuição', icon: 'Truck',
     category: 'Distribuição', accent: '#b7b3a1',
-    description: 'Armazém, frota e pátio próprios: colocam a produção da praça no mercado.',
+    description: 'Armazém e frota próprios para vender a produção do país.',
     levels: [b(4_200_000, 8, 4, 0, 2), b(7_600_000, 15, 7, 0, 3), b(12_400_000, 24, 11, 0, 4)],
     production: { creditos: 240_000 }, consumption: {}, upkeep: { creditos: 58_000 }, jobs: 6,
     terrainBonus: { terrains: ['costa'], label: 'receita local', multiplier: 0.3 },
-    techUnlock: { 3: 'in2' }, effect: '≈ R$ 240 mil/ciclo por nível; bônus na costa.',
+    techUnlock: { 3: 'in2' }, effect: '≈ R$ 240 mil/mês por nível; bônus na costa.',
   },
   industria: {
     key: 'industria', name: 'Complexo Industrial', short: 'Indústria', icon: 'Factory',
@@ -221,7 +221,7 @@ export const BUILDINGS: Record<BuildingKey, BuildingDef> = {
     levels: [b(11_500_000, 22, 10, 0, 3), b(19_500_000, 38, 18, 0, 4), b(31_000_000, 60, 28, 0, 5)],
     production: { bens: 7 }, consumption: { materias: 5 }, upkeep: { creditos: 195_000 }, jobs: 11,
     terrainBonus: { terrains: ['colina', 'planicie'], label: 'produção industrial', multiplier: 0.12 },
-    techUnlock: { 3: 'in3' }, effect: '≈ R$ 830 mil/ciclo em bens, com insumos comprados no mercado.',
+    techUnlock: { 3: 'in3' }, effect: '≈ R$ 830 mil/mês em bens, com insumos comprados no mercado.',
   },
   entreposto: {
     key: 'entreposto', name: 'Rede de Varejo', short: 'Varejo', icon: 'Store',
@@ -230,15 +230,15 @@ export const BUILDINGS: Record<BuildingKey, BuildingDef> = {
     levels: [b(5_200_000, 10, 5, 0, 2), b(9_000_000, 17, 8, 0, 3), b(14_500_000, 28, 13, 0, 4)],
     production: { creditos: 360_000 }, consumption: { bens: 1.5 }, upkeep: { creditos: 82_000 }, jobs: 6,
     terrainBonus: { terrains: ['costa'], label: 'receita local', multiplier: 0.3 },
-    techUnlock: { 3: 'ec1' }, effect: '≈ R$ 360 mil/ciclo por nível (varia com o mercado).',
+    techUnlock: { 3: 'ec1' }, effect: '≈ R$ 360 mil/mês por nível (varia com o mercado).',
   },
   administrativo: {
     key: 'administrativo', name: 'Escritório Central', short: 'Administração', icon: 'Landmark',
     category: 'Administração', accent: '#9fc2b4',
-    description: 'Estrutura de gestão: amplia a capacidade administrativa e reduz a desordem local.',
+    description: 'Equipe maior: sua empresa consegue cuidar de mais países.',
     levels: [b(6_800_000, 13, 6, 0, 3), b(12_200_000, 23, 11, 0, 3), b(19_500_000, 38, 18, 0, 4)],
     production: { influencia: 2.5, creditos: 95_000 }, consumption: {}, upkeep: { creditos: 128_000 }, jobs: 5,
-    techUnlock: { 3: 'es1' }, effect: '≈ R$ 300 mil/ciclo e +0,5 capacidade administrativa por nível.',
+    techUnlock: { 3: 'es1' }, effect: '≈ R$ 300 mil/mês e +0,5 países que sua equipe cuida por nível.',
   },
   pesquisa: {
     key: 'pesquisa', name: 'Centro de P&D', short: 'P&D', icon: 'FlaskConical',
@@ -247,24 +247,24 @@ export const BUILDINGS: Record<BuildingKey, BuildingDef> = {
     levels: [b(9_200_000, 18, 8, 0, 3), b(16_500_000, 32, 15, 0, 4), b(26_500_000, 51, 24, 0, 5)],
     production: { conhecimento: 3.5 }, consumption: {}, upkeep: { creditos: 186_000 }, jobs: 8,
     terrainBonus: { terrains: ['planicie'], label: 'pesquisa', multiplier: 0.1 },
-    techUnlock: { 3: 'es4' }, effect: '≈ R$ 600 mil/ciclo por nível em P&D.',
+    techUnlock: { 3: 'es4' }, effect: '≈ R$ 600 mil/mês por nível em P&D.',
   },
   defesa: {
     key: 'defesa', name: 'Segurança Patrimonial', short: 'Segurança', icon: 'Shield',
     category: 'Segurança', accent: '#e39a80',
-    description: 'Vigilância, seguro e controle de perdas: protege ativos e segura a desordem.',
+    description: 'Vigilância, seguro e controle de perdas: protege ativos e segura a insatisfação.',
     levels: [b(3_400_000, 7, 3, 0, 2), b(6_200_000, 12, 6, 0, 3), b(10_400_000, 20, 9, 0, 4)],
     production: {}, consumption: {}, upkeep: { creditos: 62_000 }, jobs: 3, defense: 18,
-    techUnlock: { 3: 'es3' }, effect: '+18 de proteção e −0,8 de desordem/ciclo por nível.',
+    techUnlock: { 3: 'es3' }, effect: '+18 de proteção e −0,8 de insatisfação/mês por nível.',
   },
   logistica: {
     key: 'logistica', name: 'Malha Logística', short: 'Logística', icon: 'Truck',
     category: 'Logística', accent: '#b7b3a1',
-    description: 'Estradas, armazéns e ferrovias: mais espaço construível e produção local mais eficiente.',
+    description: 'Entregas mais rápidas: seus negócios neste país vendem mais.',
     levels: [b(3_100_000, 6, 3, 0, 2), b(5_600_000, 11, 5, 0, 3), b(9_200_000, 18, 8, 0, 4)],
     production: {}, consumption: {}, upkeep: { creditos: 54_000 }, jobs: 3,
     slotsBonus: 2, localProductionBonus: 0.05,
-    techUnlock: { 3: 'lg2' }, effect: '+2 espaços e +5% produção local por nível.',
+    techUnlock: { 3: 'lg2' }, effect: '+4% de receita dos negócios do país, +2 espaços e +5% produção local por nível.',
   },
 };
 
@@ -345,7 +345,7 @@ export const TECHS: Record<TechId, TechDef> = {
     description: 'Rotas marítimas conectam sua rede aos mercados além do horizonte.',
     cost: { conhecimento: 68, creditos: 4_950_000 }, requires: ['ec3'],
     effects: { tradeMult: 0.18, operationsMult: 0.04 },
-    benefits: ['+18% de receita comercial', '+4% receita de unidades'],
+    benefits: ['+18% de receita comercial', '+4% receita de negócios'],
   },
   in1: {
     id: 'in1', branch: 'industria', tier: 1, name: 'Metalurgia Avançada', icon: 'Flame',
@@ -380,10 +380,10 @@ export const TECHS: Record<TechId, TechDef> = {
   },
   lg1: {
     id: 'lg1', branch: 'logistica', tier: 1, name: 'Estradas Troncais', icon: 'Route',
-    description: 'Uma rede viária contínua encurta distâncias entre as praças.',
+    description: 'Uma rede viária contínua encurta distâncias entre as países.',
     cost: { conhecimento: 13, creditos: 1_000_000 }, requires: [],
     effects: { globalProduction: 0.08 },
-    benefits: ['+8% de produção em todas as praças'],
+    benefits: ['+8% de produção em todas as países'],
   },
   lg2: {
     id: 'lg2', branch: 'logistica', tier: 2, name: 'Ferrovias Continentais', icon: 'TrainFront',
@@ -398,14 +398,14 @@ export const TECHS: Record<TechId, TechDef> = {
     description: 'Entrepostos francos atraem mercadores de todo o mundo.',
     cost: { conhecimento: 40, creditos: 3_000_000 }, requires: ['lg2'],
     effects: { tradeMult: 0.1, operationsMult: 0.05 },
-    benefits: ['+10% receita comercial', '+5% receita de unidades'],
+    benefits: ['+10% receita comercial', '+5% receita de negócios'],
   },
   lg4: {
     id: 'lg4', branch: 'logistica', tier: 4, name: 'Malha Integrada', icon: 'Network',
-    description: 'Uma malha única de transporte e dados torna toda a praça mais produtiva.',
+    description: 'Uma malha única de transporte e dados torna toda a país mais produtiva.',
     cost: { conhecimento: 66, creditos: 4_700_000 }, requires: ['lg3'],
     effects: { globalProduction: 0.1, slotsBonus: 1 },
-    benefits: ['+10% de produção global', '+1 espaço construível por praça'],
+    benefits: ['+10% de produção global', '+1 espaço construível por país'],
   },
   es1: {
     id: 'es1', branch: 'estado', tier: 1, name: 'Gestão Integrada', icon: 'Scale',
@@ -413,7 +413,7 @@ export const TECHS: Record<TechId, TechDef> = {
     cost: { conhecimento: 15, creditos: 1_200_000 }, requires: [],
     effects: { unrestReduction: 0.2, adminCapacity: 1 },
     unlocks: [{ building: 'administrativo', level: 3 }],
-    benefits: ['−20% desordem', '+1 capacidade administrativa', 'Administração nível III'],
+    benefits: ['−20% insatisfação', '+1 países que sua equipe cuida', 'Administração nível III'],
   },
   es2: {
     id: 'es2', branch: 'estado', tier: 2, name: 'Relações Institucionais', icon: 'Handshake',
@@ -428,7 +428,7 @@ export const TECHS: Record<TechId, TechDef> = {
     cost: { conhecimento: 48, creditos: 3_650_000 }, requires: ['es2'],
     effects: { defenseMult: 0.25, unrestReduction: 0.12, operationsMult: 0.06 },
     unlocks: [{ building: 'defesa', level: 3 }],
-    benefits: ['+25% proteção patrimonial', '−12% desordem', '+6% receita operacional', 'Segurança nível III'],
+    benefits: ['+25% proteção patrimonial', '−12% insatisfação', '+6% receita operacional', 'Segurança nível III'],
   },
   es4: {
     id: 'es4', branch: 'estado', tier: 4, name: 'Conselho de Administração', icon: 'Crown',
@@ -436,7 +436,7 @@ export const TECHS: Record<TechId, TechDef> = {
     cost: { conhecimento: 72, creditos: 5_450_000 }, requires: ['es3'],
     effects: { operationsMult: 0.04, adminCapacity: 1 },
     unlocks: [{ building: 'pesquisa', level: 3 }],
-    benefits: ['+4% receita de unidades', '+1 capacidade administrativa', 'P&D nível III'],
+    benefits: ['+4% receita de negócios', '+1 países que sua equipe cuida', 'P&D nível III'],
   },
 };
 
@@ -473,9 +473,9 @@ export interface FactionDef {
 
 export const FACTIONS: Record<FactionId, FactionDef> = {
   concordia: {
-    id: 'concordia', name: 'Grupo Concórdia', short: 'Concórdia', epithet: 'Holding de infraestrutura',
+    id: 'concordia', name: 'Grupo Concórdia', short: 'Concórdia', epithet: 'Grupo de negócios e serviços',
     leader: 'Diretoria de Lisboa', motto: 'Crescer sem perder o lastro.',
-    description: 'Holding de infraestrutura e serviços nascida no estuário do Tejo. Prefere contratos longos, logística e crédito barato à competição predatória.',
+    description: 'Grupo de negócios e serviços e serviços nascida no estuário do Tejo. Prefere contratos longos, logística e crédito barato à competição predatória.',
     color: '#10b981', colorSoft: '#065f46', personality: 'mercantil', capitalName: 'Lisboa',
     aggression: 0.3, expansionBias: 0.7, industryBias: 0.7, techBias: 0.75, tradeBias: 0.9,
     diplomacyBias: 0.8, relationBaseline: 0, emblem: 'compass',
@@ -522,34 +522,34 @@ export interface ObjectiveDef {
 
 export const OBJECTIVES: ObjectiveDef[] = [
   {
-    id: 'capital', title: 'Sede de referência', target: 60, unit: 'dev.',
-    description: 'Leve o desenvolvimento da sede a 60.',
+    id: 'capital', title: 'Sede forte', target: 60, unit: 'nível da cidade',
+    description: 'Melhore a cidade da sede até o nível 60.',
     icon: 'Landmark',
-    hint: 'Construa e melhore estruturas na sede. Logística e administração valorizam a praça.',
+    hint: 'Construa melhorias do país da sede, como logística e administração.',
   },
   {
-    id: 'operacoes', title: 'Rede de unidades', target: 8, unit: 'unidades',
-    description: 'Abra 8 unidades de negócio em cidades diferentes.',
+    id: 'operacoes', title: 'Rede de negócios', target: 8, unit: 'negócios',
+    description: 'Abra 8 negócios em cidades diferentes.',
     icon: 'Building2',
-    hint: 'Compre fazendas, lojas, portos e fábricas nas cidades das praças licenciadas.',
+    hint: 'Comece pequeno e abra negócios maiores nas cidades dos seus países.',
   },
   {
-    id: 'expansoes', title: 'Unidades que crescem', target: 4, unit: 'expansões',
-    description: 'Conclua 4 expansões nas suas unidades.',
+    id: 'expansoes', title: 'Negócios que crescem', target: 4, unit: 'melhorias',
+    description: 'Faça 4 melhorias nos seus negócios.',
     icon: 'Blocks',
-    hint: 'No módulo Construção, compre expansões de construção e de ramo para os mesmos endereços.',
+    hint: 'Em Meus negócios, amplie o prédio, a equipe, o marketing ou a qualidade.',
   },
   {
-    id: 'territorios', title: 'Presença internacional', target: 8, unit: 'praças',
-    description: 'Tenha licença em ao menos 8 praças.',
+    id: 'territorios', title: 'Presença internacional', target: 6, unit: 'países',
+    description: 'Tenha licença para operar em pelo menos 6 países.',
     icon: 'Map',
-    hint: 'Abra licença em países vizinhos. Cada praça exige dinheiro e estrutura na base.',
+    hint: 'Clique em qualquer país neutro no mapa e pague a licença. Vizinho é mais barato.',
   },
   {
-    id: 'receita', title: 'Receita consolidada', target: 15_000_000, unit: 'R$/ciclo',
-    description: 'Alcance R$ 15 milhões de receita em um ciclo.',
+    id: 'receita', title: 'Receita consolidada', target: 8_000_000, unit: 'R$/mês',
+    description: 'Alcance R$ 8 milhões de receita por mês.',
     icon: 'Coins',
-    hint: 'Some unidades, infraestrutura e acordos. Cidades grandes e participação alta rendem mais.',
+    hint: 'Some negócios, infraestrutura e acordos. Cidades grandes e participação alta rendem mais.',
   },
   {
     id: 'tecnologia', title: 'Vantagem tecnológica', target: 7, unit: 'tecnologias',
@@ -558,10 +558,10 @@ export const OBJECTIVES: ObjectiveDef[] = [
     hint: 'Centros de P&D geram receita e reduzem o custo de pesquisa. Cada ramo abre caminhos diferentes.',
   },
   {
-    id: 'relevancia', title: 'Marca reconhecida', target: 220, unit: 'relevância',
-    description: 'Alcance 220 de relevância.',
+    id: 'relevancia', title: 'Grupo gigante', target: 220, unit: 'pontos',
+    description: 'Alcance 220 pontos de tamanho do grupo.',
     icon: 'Award',
-    hint: 'Relevância soma praças, unidades, participação, receita, P&D e acordos.',
+    hint: 'Pontos somam países, negócios, receita, pesquisas e acordos.',
   },
   {
     id: 'acordos', title: 'Rede de parcerias', target: 2, unit: 'companhias',
@@ -617,69 +617,62 @@ export interface SectorDef {
   icon: string;
   color: string;
   description: string;
-  /** Multiplicador de receita sobre o mercado local. */
   revenue: number;
-  /** Fração do mercado paga em insumos por unidade (indústria e fábrica). */
   supplyCost?: number;
-  /** Receita extra por unidade já aberta no país (finanças). */
   networkBonus?: number;
-  /** Bônus de receita para as demais unidades no mesmo país (porto). */
   portBonus?: number;
-  /** Custo de abertura da primeira unidade (imóvel e implantação), em R$. */
   cost: number;
-  /**
-   * Margem operacional sobre a receita bruta, já descontados mercadorias e
-   * pessoal (antes da manutenção do imóvel). Mantém a rentabilidade dos
-   * ativos em faixa realista: 20–40%.
-   */
   margin: number;
-  /** Relevância mínima da companhia para abrir. */
+  /** Pontos de tamanho do grupo necessários. */
   relevance: number;
+  /** Negócios abertos necessários para liberar este tipo. */
+  unlockBusinesses: number;
 }
 
 export const SECTORS: Record<SectorKey, SectorDef> = {
-  fazenda: {
-    key: 'fazenda', name: 'Fazenda', short: 'Fazenda', icon: 'Wheat', color: '#82c97c',
-    description: 'Produção agrícola e pecuária. Entrada barata, caixa previsível e pouca relevância.',
-    revenue: 0.95, cost: 2_800_000, relevance: 0, margin: 0.22,
-  },
-  varejo: {
-    key: 'varejo', name: 'Rede de varejo', short: 'Varejo', icon: 'Store', color: '#e4bd72',
-    description: 'Lojas de rua e franquias. Receita rápida, escala junto com a população da cidade.',
-    revenue: 1, cost: 3_400_000, relevance: 8, margin: 0.26,
-  },
-  porto: {
-    key: 'porto', name: 'Porto', short: 'Porto', icon: 'Ship', color: '#74b7c7',
-    description: 'Terminal marítimo. Além da receita própria, melhora o escoamento das outras unidades no país.',
-    revenue: 1.7, portBonus: 0.05, cost: 12_000_000, relevance: 18, margin: 0.34,
-  },
-  industria: {
-    key: 'industria', name: 'Indústria', short: 'Indústria', icon: 'Factory', color: '#c6a5ea',
-    description: 'Planta de manufatura. Compra insumos e vende produtos de maior valor.',
-    revenue: 1.45, supplyCost: 0.05, cost: 10_000_000, relevance: 32, margin: 0.38,
-  },
-  fabrica: {
-    key: 'fabrica', name: 'Fábrica de automóveis', short: 'Automóveis', icon: 'Car', color: '#e39a80',
-    description: 'Linha de montagem de veículos. Alto investimento, margem alta e vitrine de marca.',
-    revenue: 3, supplyCost: 0.09, cost: 30_000_000, relevance: 60, margin: 0.36,
-  },
-  financas: {
-    key: 'financas', name: 'Finanças', short: 'Finanças', icon: 'Landmark', color: '#93b7f4',
-    description: 'Crédito, câmbio e seguros. Cresce com o tamanho da rede de unidades.',
-    revenue: 1.05, networkBonus: 0.06, cost: 9_500_000, relevance: 45, margin: 0.4,
-  },
+  quiosque: { key:'quiosque', name:'Carrinho de comida', short:'Carrinho', icon:'Utensils', color:'#f97316', description:'Comece pequeno: comida rápida num ponto movimentado.', revenue:0.16, cost:320_000, margin:0.42, relevance:0, unlockBusinesses:0 },
+  cafe: { key:'cafe', name:'Café', short:'Café', icon:'Coffee', color:'#b45309', description:'Café, lanches e clientes fiéis do bairro.', revenue:0.25, cost:650_000, margin:0.4, relevance:0, unlockBusinesses:0 },
+  varejo: { key:'varejo', name:'Loja de bairro', short:'Loja', icon:'Store', color:'#eab308', description:'Loja de rua para vender produtos do dia a dia.', revenue:0.42, cost:1_250_000, margin:0.36, relevance:0, unlockBusinesses:0 },
+  restaurante: { key:'restaurante', name:'Restaurante', short:'Restaurante', icon:'UtensilsCrossed', color:'#ef4444', description:'Mesas, cozinha própria e ticket maior que o carrinho.', revenue:0.58, cost:2_100_000, margin:0.37, relevance:0, unlockBusinesses:2 },
+  farmacia: { key:'farmacia', name:'Farmácia', short:'Farmácia', icon:'Pill', color:'#22c55e', description:'Remédios e cuidados com venda estável.', revenue:0.66, cost:2_600_000, margin:0.38, relevance:0, unlockBusinesses:3 },
+  academia: { key:'academia', name:'Academia', short:'Academia', icon:'Dumbbell', color:'#06b6d4', description:'Mensalidades recorrentes e aulas extras.', revenue:0.74, cost:3_200_000, margin:0.42, relevance:0, unlockBusinesses:3 },
+  mercado: { key:'mercado', name:'Mercado', short:'Mercado', icon:'ShoppingBasket', color:'#84cc16', description:'Comida e produtos para a cidade inteira.', revenue:0.98, cost:5_200_000, margin:0.32, relevance:0, unlockBusinesses:4 },
+  fazenda: { key:'fazenda', name:'Fazenda', short:'Fazenda', icon:'Wheat', color:'#65a30d', description:'Produção agrícola com venda previsível.', revenue:0.95, cost:3_400_000, margin:0.3, relevance:0, unlockBusinesses:4 },
+  escritorio: { key:'escritorio', name:'Escritório de serviços', short:'Escritório', icon:'BriefcaseBusiness', color:'#38bdf8', description:'Serviços para empresas, com margem alta.', revenue:1.05, cost:6_500_000, margin:0.48, relevance:35, unlockBusinesses:5 },
+  hotel: { key:'hotel', name:'Hotel', short:'Hotel', icon:'BedDouble', color:'#a855f7', description:'Diárias, eventos e turistas na cidade.', revenue:1.3, cost:9_000_000, margin:0.42, relevance:45, unlockBusinesses:6 },
+  financas: { key:'financas', name:'Banco e seguros', short:'Banco', icon:'Landmark', color:'#60a5fa', description:'Crédito e seguros. Rende mais conforme sua rede cresce.', revenue:1.12, networkBonus:0.05, cost:10_500_000, margin:0.46, relevance:60, unlockBusinesses:7 },
+  industria: { key:'industria', name:'Fábrica', short:'Fábrica', icon:'Factory', color:'#c084fc', description:'Produz em escala e vende para outras empresas.', revenue:1.5, supplyCost:0.05, cost:11_000_000, margin:0.42, relevance:55, unlockBusinesses:7 },
+  shopping: { key:'shopping', name:'Shopping center', short:'Shopping', icon:'ShoppingBag', color:'#ec4899', description:'Muitas lojas num só lugar, com aluguel e vendas.', revenue:2.05, cost:18_000_000, margin:0.42, relevance:80, unlockBusinesses:8 },
+  porto: { key:'porto', name:'Porto', short:'Porto', icon:'Ship', color:'#0ea5e9', description:'Terminal de cargas. Também melhora seus outros negócios no país.', revenue:1.8, portBonus:0.05, cost:14_000_000, margin:0.4, relevance:70, unlockBusinesses:8 },
+  fabrica: { key:'fabrica', name:'Fábrica de automóveis', short:'Automóveis', icon:'Car', color:'#f87171', description:'Linha de montagem gigante. Precisa de uma fábrica no mesmo país.', revenue:3.1, supplyCost:0.09, cost:32_000_000, margin:0.4, relevance:110, unlockBusinesses:10 },
 };
 
-export const SECTOR_ORDER: SectorKey[] = ['fazenda', 'varejo', 'porto', 'industria', 'fabrica', 'financas'];
+export const SECTOR_ORDER: SectorKey[] = ['quiosque','cafe','varejo','restaurante','farmacia','academia','mercado','fazenda','escritorio','hotel','financas','industria','shopping','porto','fabrica'];
 
-// ── Expansões das unidades ──────────────────────────────────────────────────
+export interface ImprovementDef {
+  key: 'team' | 'marketing' | 'quality';
+  name: string;
+  icon: string;
+  description: string;
+  revenuePerLevel: number;
+  costFactor: number;
+}
+
+export const IMPROVEMENTS: ImprovementDef[] = [
+  { key:'team', name:'Equipe', icon:'Users', description:'Mais gente atendendo: vende mais, sem fila.', revenuePerLevel:0.09, costFactor:0.07 },
+  { key:'marketing', name:'Marketing', icon:'Megaphone', description:'Anúncios e promoções trazem clientes novos.', revenuePerLevel:0.11, costFactor:0.09 },
+  { key:'quality', name:'Qualidade', icon:'Sparkles', description:'Produto melhor, preço melhor e cliente voltando.', revenuePerLevel:0.13, costFactor:0.12 },
+];
+export const MAX_IMPROVEMENT = 3;
+
+// ── Expansões das negócios ──────────────────────────────────────────────────
 
 export interface UnitExpansionDef {
   key: string;
   name: string;
   short: string;
   description: string;
-  /** Fração de receita adicionada ao resultado da unidade. */
+  /** Fração de receita adicionada ao resultado da negócio. */
   revenue: number;
   /** Fração de manutenção adicionada (só construção). */
   upkeep?: number;
@@ -689,7 +682,7 @@ export interface UnitExpansionDef {
   presence?: number;
 }
 
-/** Três degraus físicos: a unidade nasce pequena e ganha área construída. */
+/** Três degraus físicos: a negócio nasce pequena e ganha área construída. */
 export const UNIT_BUILD_STEPS: UnitExpansionDef[] = [
   {
     key: 'ampliacao', name: 'Ampliação da área', short: 'Ampliação',
@@ -717,7 +710,7 @@ export const UNIT_RANGE_COST = [0.06, 0.12, 0.22];
  * Expansões do ramo de negócio: cada linha acrescenta uma fonte de receita
  * concreta ao mesmo endereço. Ramos industriais também compram mais insumos.
  */
-export const UNIT_RANGE_STEPS: Record<SectorKey, UnitExpansionDef[]> = {
+export const UNIT_RANGE_STEPS: Partial<Record<SectorKey, UnitExpansionDef[]>> = {
   fazenda: [
     { key: 'irrigacao', name: 'Irrigação própria', short: 'Irrigação', description: 'Segunda safra no ano e menos dependência do clima.', revenue: 0.16 },
     { key: 'embalagem', name: 'Casa de embalagem', short: 'Embalagem', description: 'Classifica e embala a produção antes de vender.', revenue: 0.22 },
@@ -750,6 +743,21 @@ export const UNIT_RANGE_STEPS: Record<SectorKey, UnitExpansionDef[]> = {
   ],
 };
 
+
+const genericRange = (a:string,b:string,c:string): UnitExpansionDef[] => [
+  {key:'linha-1',name:a,short:a,description:'Nova fonte de receita no mesmo endereço.',revenue:0.16},
+  {key:'linha-2',name:b,short:b,description:'Mais clientes e ticket maior.',revenue:0.22},
+  {key:'linha-3',name:c,short:c,description:'A marca vira referência na cidade.',revenue:0.3},
+];
+UNIT_RANGE_STEPS.quiosque = genericRange('Cardápio maior','Delivery','Ponto coberto');
+UNIT_RANGE_STEPS.cafe = genericRange('Forno próprio','Brunch','Marca de café');
+UNIT_RANGE_STEPS.restaurante = genericRange('Salão maior','Delivery','Chef convidado');
+UNIT_RANGE_STEPS.farmacia = genericRange('Perfumaria','Entrega rápida','Clínica popular');
+UNIT_RANGE_STEPS.academia = genericRange('Aulas em grupo','Personal','Loja fitness');
+UNIT_RANGE_STEPS.mercado = genericRange('Açougue e padaria','Delivery','Marca própria');
+UNIT_RANGE_STEPS.escritorio = genericRange('Novos serviços','Filial digital','Contratos grandes');
+UNIT_RANGE_STEPS.hotel = genericRange('Restaurante do hotel','Eventos','Spa');
+UNIT_RANGE_STEPS.shopping = genericRange('Cinema','Praça de alimentação','Torre de escritórios');
 export const MAX_UNIT_BUILD = UNIT_BUILD_STEPS.length;
 export const MAX_UNIT_RANGE = 3;
 
@@ -763,7 +771,7 @@ export interface HqStageDef {
   floors: number;
   /** Altura em metros para a cena 3D. */
   height: number;
-  /** Bônus de comércio nas unidades da cidade-sede. */
+  /** Bônus de comércio nas negócios da cidade-sede. */
   commerce: number;
   /** Vagas administrativas extras. */
   admin: number;

@@ -40,7 +40,7 @@ export function Cost({
   );
 }
 
-export function Delta({ value, suffix = '/ciclo' }: { value: number; suffix?: string | null }) {
+export function Delta({ value, suffix = '/mês' }: { value: number; suffix?: string | null }) {
   return (
     <span className={cx('delta', trendClass(value))}>
       {value > 0.05 ? <Icon name="ArrowUpRight" size={12} /> : value < -0.05 ? <Icon name="ArrowDownRight" size={12} /> : <Icon name="Minus" size={11} />}

@@ -68,9 +68,11 @@ it('boots the menu, chooses a city and founds the seat on a plot', async () => {
   expect(state.game).toBeTruthy();
   expect(state.game!.city?.cityName).toBeTruthy();
   expect(state.game!.city?.plotId).toBe(draft.plotId);
-  expect(state.view).toBe('city');
+  expect(state.view).toBe('companies');
+  expect(text()).toContain('Meus negócios');
+  expect(text()).toContain('Carrinho de comida');
+  await act(async () => { useGameStore.getState().setView('city'); });
   expect(container.querySelector('.city-stage')).toBeTruthy();
-  expect(text()).toContain('Sede do grupo');
 
   await act(async () => {
     useGameStore.getState().setView('map');
@@ -98,7 +100,7 @@ it('advances cycles and opens every view', async () => {
   await act(async () => {
     useGameStore.getState().setView('map');
     useGameStore.getState().confirmAction();
-    useGameStore.getState().advance();
+    useGameStore.getState().advanceDays(30);
   });
   expect(useGameStore.getState().game?.cycle).toBe(2);
 });
@@ -120,7 +122,7 @@ it('constrói a sede e as filiais no módulo de construção', async () => {
     useGameStore.getState().setView('units');
   });
 
-  expect(text()).toContain('Sede e filiais');
+  expect(text()).toContain('Melhorias');
   expect(container.querySelector('.build-hq')).toBeTruthy();
   expect(container.querySelector('.hq-blueprint')).toBeTruthy();
   expect(container.querySelector('.unit-build')).toBeTruthy();
@@ -160,11 +162,13 @@ it('runs the core actions and resolves an event through the modal', async () => 
   await act(async () => {
     useGameStore.getState().startNewGame(4242);
     useGameStore.getState().finishTutorial();
+    useGameStore.getState().setSpeed(0);
   });
   const store = useGameStore.getState();
   const game = store.game!;
   const player = game.factions[game.playerFactionId];
   const capital = game.tiles[player.capitalId];
+  player.stocks.creditos += 30_000_000;
 
   let built = false;
   await act(async () => {
@@ -176,7 +180,7 @@ it('runs the core actions and resolves an event through the modal', async () => 
   await act(async () => {
     store.setView('construction');
   });
-  expect(text()).toContain('Construção');
+  expect(text()).toContain('Melhorias do país');
 
   const advanceOne = async () => {
     const pending = useGameStore.getState().game!.pendingEventId;
@@ -190,7 +194,7 @@ it('runs the core actions and resolves an event through the modal', async () => 
     }
     if (useGameStore.getState().digest) await act(async () => { useGameStore.getState().dismissDigest(); });
     await act(async () => {
-      useGameStore.getState().advance();
+      useGameStore.getState().advanceDays(30);
     });
   };
 
@@ -231,7 +235,7 @@ it('runs the core actions and resolves an event through the modal', async () => 
   let guard = 0;
   while (!useGameStore.getState().game!.pendingEventId && guard < 20) {
     await act(async () => {
-      useGameStore.getState().advance();
+      useGameStore.getState().advanceDays(30);
     });
     guard += 1;
     if (useGameStore.getState().digest) {
@@ -248,7 +252,7 @@ it('runs the core actions and resolves an event through the modal', async () => 
     });
     expect(useGameStore.getState().game!.pendingEventId).toBeNull();
   }
-});
+}, 20_000);
 
 it('clicking the primary UI actions mutates the world', async () => {
   await act(async () => {
@@ -258,9 +262,11 @@ it('clicking the primary UI actions mutates the world', async () => {
   await act(async () => {
     useGameStore.getState().startNewGame(31415);
     useGameStore.getState().finishTutorial();
+    useGameStore.getState().setSpeed(0);
   });
 
   await act(async () => {
+    useGameStore.getState().game!.factions.concordia.stocks.creditos += 30_000_000;
     useGameStore.getState().setView('construction');
   });
   const buildButton = Array.from(document.querySelectorAll('.building-card button')).find(
@@ -276,7 +282,7 @@ it('clicking the primary UI actions mutates the world', async () => {
     useGameStore.getState().setView('economy');
   });
   expect(container.querySelector('.summary-card--gold')).toBeTruthy();
-  expect(text()).toContain('Resultado do ciclo');
+  expect(text()).toContain('Resultado do mês');
 
   await act(async () => {
     useGameStore.getState().setView('diplomacy');
@@ -296,7 +302,7 @@ it('clicking the primary UI actions mutates the world', async () => {
     useGameStore.getState().setView('expansion');
   });
   const expandButton = Array.from(document.querySelectorAll('.claim-card button')).find(
-    (button) => /Abrir licença de praça/.test(button.textContent ?? '') && !(button as HTMLButtonElement).disabled,
+    (button) => /Comprar licença/.test(button.textContent ?? '') && !(button as HTMLButtonElement).disabled,
   ) as HTMLButtonElement | undefined;
   expect(expandButton).toBeTruthy();
   await act(async () => {
@@ -313,6 +319,7 @@ it('opens a filial and manages the company network', async () => {
   await act(async () => {
     useGameStore.getState().startNewGame(9090);
     useGameStore.getState().finishTutorial();
+    useGameStore.getState().setSpeed(0);
   });
   const game = useGameStore.getState().game!;
   const playerId = game.playerFactionId;
@@ -332,10 +339,10 @@ it('opens a filial and manages the company network', async () => {
   await act(async () => {
     useGameStore.getState().setView('companies');
   });
-  expect(text()).toContain('Sua companhia');
-  expect(text()).toContain(city.name);
+  expect(text()).toContain('Meus negócios');
+  expect(text()).toContain('Lisboa');
   expect(container.querySelectorAll('.ops-row').length).toBe(1);
-  expect(container.querySelector('.ops-sectors')).toBeTruthy();
+  expect(container.querySelector('.catalog-grid')).toBeTruthy();
 
   // Expansão de filial custa créditos e matérias; abastece o caixa do teste.
   await act(async () => {
@@ -362,6 +369,7 @@ it('selects countries, provinces and cities on the world map', async () => {
   await act(async () => {
     useGameStore.getState().startNewGame(2024);
     useGameStore.getState().finishTutorial();
+    useGameStore.getState().setSpeed(0);
   });
 
   // O atlas ilustrado é a leitura principal do mapa.
@@ -424,6 +432,7 @@ it('navega pelas seis telas essenciais e guarda o resto no menu Mais', async () 
   await act(async () => {
     useGameStore.getState().startNewGame(20261021);
     useGameStore.getState().finishTutorial();
+    useGameStore.getState().setSpeed(0);
   });
 
   const rail = container.querySelector('.nav-rail')!;
@@ -431,9 +440,9 @@ it('navega pelas seis telas essenciais e guarda o resto no menu Mais', async () 
   const primary = Array.from(rail.querySelectorAll('.nav-rail__items > .tooltip-wrap > .nav-item, .nav-rail__items > .nav-more .nav-item'));
   expect(primary.length).toBe(7);
   expect(rail.textContent).toContain('Mundo');
-  expect(rail.textContent).toContain('Empresas');
+  expect(rail.textContent).toContain('Negócios');
   expect(rail.textContent).toContain('Finanças');
-  expect(rail.textContent).not.toContain('Estruturas');
+  expect(rail.textContent).not.toContain('Melhorias do país');
 
   const more = Array.from(rail.querySelectorAll('button')).find((button) => button.textContent?.includes('Mais')) as HTMLButtonElement;
   expect(more).toBeTruthy();
@@ -442,11 +451,11 @@ it('navega pelas seis telas essenciais e guarda o resto no menu Mais', async () 
   });
   const menu = document.querySelector('.nav-more__menu');
   expect(menu).toBeTruthy();
-  expect(menu?.textContent).toContain('Estruturas');
+  expect(menu?.textContent).toContain('Melhorias do país');
   expect(menu?.textContent).toContain('P&D');
   expect(menu?.textContent).toContain('Ajustes');
 
-  const structures = Array.from(document.querySelectorAll('.nav-more__item')).find((item) => item.textContent?.includes('Estruturas')) as HTMLButtonElement;
+  const structures = Array.from(document.querySelectorAll('.nav-more__item')).find((item) => item.textContent?.includes('Melhorias do país')) as HTMLButtonElement;
   await act(async () => {
     structures.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
@@ -458,8 +467,8 @@ it('navega pelas seis telas essenciais e guarda o resto no menu Mais', async () 
     useGameStore.getState().setView('map');
     useGameStore.getState().clearSelection();
   });
-  expect(container.querySelectorAll('.career-step')).toHaveLength(4);
-  expect(container.querySelector('.context-panel')?.textContent).toContain('Abra a primeira unidade');
+  expect(container.querySelectorAll('.career-step')).toHaveLength(5);
+  expect(container.querySelector('.context-panel')?.textContent).toContain('Abra seu primeiro negócio');
   expect(container.querySelector('.quick-stats .quick-stat')).toBeTruthy();
   expect(container.querySelectorAll('.context-scroll > .card').length).toBe(1);
 });

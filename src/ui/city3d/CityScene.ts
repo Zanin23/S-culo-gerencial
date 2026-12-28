@@ -740,6 +740,10 @@ export class CityScene {
     detailed: boolean;
   }>();
   private clock = new THREE.Clock();
+  private timeScale = 1;
+  private carBodies: THREE.InstancedMesh | null = null;
+  private carCabins: THREE.InstancedMesh | null = null;
+  private carData: Array<{x:number;z:number;y:number;angle:number;dx:number;dz:number;phase:number;speed:number}> = [];
   private labLight = new THREE.PointLight(0xffe6b8, 0, 26, 2);
 
   constructor(container: HTMLElement, callbacks: CitySceneCallbacks) {
@@ -1181,7 +1185,7 @@ export class CityScene {
       const v = Math.sin(x * 91.7 + z * 157.3) * 24634.63;
       return v - Math.floor(v);
     };
-    interface Spot { x: number; z: number; angle: number; tone: number }
+    interface Spot { x: number; z: number; angle: number; tone: number; dx?: number; dz?: number }
     const cars: Spot[] = [];
     const lamps: Spot[] = [];
     for (const road of plan.roads) {
@@ -1202,7 +1206,7 @@ export class CityScene {
           const x = x1 + dx * d - dz * lane;
           const z = z1 + dz * d + dx * lane;
           if (Math.abs(x) > 3200 || Math.abs(z) > 3200) continue;
-          cars.push({ x, z, angle: angle + (side > 0 ? 0 : Math.PI), tone: hash(x, z) });
+          cars.push({ x, z, angle: angle + (side > 0 ? 0 : Math.PI), tone: hash(x, z), dx: dx * side, dz: dz * side });
           if (cars.length >= 520) break;
         }
         travelled = Math.max(0, travelled - length);
@@ -1250,6 +1254,9 @@ export class CityScene {
       });
       bodies.instanceMatrix.needsUpdate = true;
       cabins.instanceMatrix.needsUpdate = true;
+      this.carBodies = bodies;
+      this.carCabins = cabins;
+      this.carData = cars.map((car, index) => ({ x: car.x, z: car.z, y: this.visualHeight(plan, car.x, car.z) + 1.2, angle: car.angle, dx: car.dx ?? 0, dz: car.dz ?? 0, phase: index * 37.7, speed: 7 + (index % 5) }));
       if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
       this.cityGroup.add(bodies, cabins);
     }
@@ -1588,7 +1595,9 @@ export class CityScene {
   }
 
   /** Maquete da sede: começa como escritório compacto e cresce por estágios. */
-  setHq(plot: CityPlot, stage = 0): void {
+  setTimeScale(scale: number): void { this.timeScale = Math.max(0, scale); }
+
+  setHq(plot: CityPlot, stage = 0, markerLabel = 'SEDE · CONCÓRDIA'): void {
     this.hqPlot = plot;
     this.hqStage = Math.max(0, Math.min(HQ_MAQUETTE.length - 1, Math.round(stage)));
     disposeObject(this.hqGroup);
@@ -1785,7 +1794,7 @@ export class CityScene {
     beam.position.set(plot.x, groundY + 75, plot.y);
     beam.renderOrder = 5;
     this.hqGroup.add(beam);
-    const hqLabel = labelSprite('SEDE · CONCÓRDIA', '#10b981', 0.92);
+    const hqLabel = labelSprite(markerLabel, '#10b981', 0.92);
     hqLabel.position.set(plot.x, topY + 34, plot.y);
     this.hqGroup.add(hqLabel);
 
@@ -2255,6 +2264,24 @@ export class CityScene {
           material.emissiveIntensity = 0.4 + Math.sin(time * 1.6) * 0.12;
         }
       }
+    }
+    if (this.carBodies && this.carCabins && this.timeScale > 0) {
+      const matrix = new THREE.Matrix4();
+      const position = new THREE.Vector3();
+      const quaternion = new THREE.Quaternion();
+      const scale = new THREE.Vector3(1, 1, 1);
+      const up = new THREE.Vector3(0, 1, 0);
+      const travel = time * this.timeScale;
+      this.carData.forEach((car, index) => {
+        const offset = ((travel * car.speed + car.phase) % 90) - 45;
+        position.set(car.x + car.dx * offset, car.y, car.z + car.dz * offset);
+        quaternion.setFromAxisAngle(up, car.angle);
+        matrix.compose(position, quaternion, scale);
+        this.carBodies!.setMatrixAt(index, matrix);
+        this.carCabins!.setMatrixAt(index, matrix);
+      });
+      this.carBodies.instanceMatrix.needsUpdate = true;
+      this.carCabins.instanceMatrix.needsUpdate = true;
     }
     this.renderer.render(this.scene, this.camera);
   };
