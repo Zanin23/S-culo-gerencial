@@ -12,23 +12,23 @@ const PARTITION_HEIGHT = 1.55;
 const SLAB = 0.28;
 
 const COLORS = {
-  slab: 0x8a8072,
-  slabEdge: 0x4e473d,
-  wall: 0xe6ddca,
-  partition: 0xf0e9da,
-  glass: 0xa8cad4,
+  slab: 0xcbd5e1,
+  slabEdge: 0x64748b,
+  wall: 0xf8fafc,
+  partition: 0xffffff,
+  glass: 0x7dd3fc,
   mullion: 0x39403f,
   wood: 0x8a6844,
   darkWood: 0x5d4930,
   dark: 0x2b3134,
-  fabric: 0x357a6b,
-  fabricWarm: 0x9a6a4f,
-  rug: 0x3a4a43,
-  gold: 0xd8b46a,
-  plant: 0x3f7c4f,
+  fabric: 0x10b981,
+  fabricWarm: 0xf59e0b,
+  rug: 0x334155,
+  gold: 0xf59e0b,
+  plant: 0x43a047,
   pot: 0x6b5943,
-  screen: 0x123238,
-  white: 0xe8e4d8,
+  screen: 0x0f2a3d,
+  white: 0xffffff,
 };
 
 const UNIT = new THREE.BoxGeometry(1, 1, 1);
@@ -94,7 +94,7 @@ function desk(parent: THREE.Object3D, cache: MaterialCache, x: number, z: number
   block(parent, cache, [0.1, 0.72, 0.9], [x - Math.cos(rotation) * (width / 2 - 0.12), 0, z + Math.sin(rotation) * (width / 2 - 0.12)], COLORS.dark, rotation, { shadow: false });
   block(parent, cache, [0.1, 0.72, 0.9], [x + Math.cos(rotation) * (width / 2 - 0.12), 0, z - Math.sin(rotation) * (width / 2 - 0.12)], COLORS.dark, rotation, { shadow: false });
   // Monitor virado para quem se senta do lado oposto.
-  const monitor = block(parent, cache, [0.95, 0.6, 0.06], [x + Math.sin(rotation) * 0.24, 0.98, z + Math.cos(rotation) * 0.24], COLORS.screen, rotation, { emissive: 0x2fb39a });
+  const monitor = block(parent, cache, [0.95, 0.6, 0.06], [x + Math.sin(rotation) * 0.24, 0.98, z + Math.cos(rotation) * 0.24], COLORS.screen, rotation, { emissive: 0x10b981 });
   monitor.userData.screen = true;
   block(parent, cache, [0.16, 0.22, 0.16], [x + Math.sin(rotation) * 0.24, 0.82, z + Math.cos(rotation) * 0.24], COLORS.dark, rotation, { shadow: false });
   chair(parent, cache, x - Math.sin(rotation) * 0.95, z - Math.cos(rotation) * 0.95, rotation);
@@ -112,7 +112,7 @@ function rug(parent: THREE.Object3D, cache: MaterialCache, x: number, z: number,
 }
 
 function screenPanel(parent: THREE.Object3D, cache: MaterialCache, x: number, y: number, z: number, width: number, rotation = 0): void {
-  block(parent, cache, [width, 1.15, 0.07], [x, y, z], COLORS.screen, rotation, { emissive: 0x2fb39a });
+  block(parent, cache, [width, 1.15, 0.07], [x, y, z], COLORS.screen, rotation, { emissive: 0x10b981 });
   block(parent, cache, [width + 0.1, 0.08, 0.1], [x, y + 1.15, z], COLORS.dark, rotation, { shadow: false });
 }
 
@@ -339,7 +339,7 @@ export class Dollhouse {
       addPartition(4.2, w / 2 - 3.2, pantryZ - 3.4, 0);
       block(parent, cache, [0.8, 1.9, 1.0], [-w / 2 + 0.9, 0, -d / 2 + 1.2], 0x2b3134, 0);
       for (let index = 0; index < 5; index += 1) {
-        block(parent, cache, [0.06, 0.06, 0.06], [-w / 2 + 0.45, 0.4 + index * 0.3, -d / 2 + 1.2], 0x2fb39a, 0, { shadow: false, emissive: 0x2fb39a });
+        block(parent, cache, [0.06, 0.06, 0.06], [-w / 2 + 0.45, 0.4 + index * 0.3, -d / 2 + 1.2], 0x10b981, 0, { shadow: false, emissive: 0x10b981 });
       }
       plant(parent, cache, -w / 2 + 1.2, d / 2 - 1.2);
       plant(parent, cache, w / 2 - 1.2, -d / 2 + 2.6);
@@ -432,7 +432,7 @@ export class Dollhouse {
       // Divisória do gabinete e bandeira da Casa.
       addPartition(Math.min(6.6, w * 0.34), deskX + Math.min(4.6, w * 0.2), 2.2, 0);
       block(parent, cache, [0.08, 2.4, 0.08], [w / 2 - 1.3, 0, -d / 2 + 1.3], COLORS.gold, 0, { shadow: false });
-      block(parent, cache, [0.06, 1.0, 1.3], [w / 2 - 1.3, 1.4, -d / 2 + 2.0], 0x2fb39a, 0, { shadow: false });
+      block(parent, cache, [0.06, 1.0, 1.3], [w / 2 - 1.3, 1.4, -d / 2 + 2.0], 0x10b981, 0, { shadow: false });
       plant(parent, cache, -w / 2 + 1.3, -d / 2 + 1.3);
       plant(parent, cache, w / 2 - 1.3, d / 2 - 1.3);
       plant(parent, cache, -w * 0.02, d * 0.3);

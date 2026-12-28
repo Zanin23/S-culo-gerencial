@@ -121,9 +121,9 @@ function IsoCar({ cx, cy, color }: { cx: number; cy: number; color: string }) {
 }
 
 const WALL = {
-  top: '#ded8c8',
-  right: '#bdb6a5',
-  left: '#9c9585',
+  top: '#ecedef',
+  right: '#adb0b5',
+  left: '#8c8f95',
 };
 
 const HEIGHTS = [7, 13, 21, 30];
@@ -304,7 +304,7 @@ export function UnitBlueprint({ sector, units, build, range, className }: UnitBl
         <g key="fabrica">
           {/* Pátio de veículos: a plataforma cresce com o ramo. */}
           {Array.from({ length: 2 + lines * 2 }).map((_, index) => (
-            <IsoCar key={`car-${index}`} cx={-20 + index * 6.4} cy={19 + (index % 2) * 3.6} color={index % 3 === 0 ? accent : index % 3 === 1 ? '#d8d2c4' : '#7f8b98'} />
+            <IsoCar key={`car-${index}`} cx={-20 + index * 6.4} cy={19 + (index % 2) * 3.6} color={index % 3 === 0 ? accent : index % 3 === 1 ? '#ecedee' : '#7f8b98'} />
           ))}
         </g>
       ),
@@ -378,9 +378,9 @@ export function HqBlueprint({ stage, className }: { stage: number; className?: s
       node: (
         <g key="kiosk">
           <IsoBox cx={-2} cy={0} w={17} d={13} h={HQ_HEIGHT[0]} top={WALL.top} right={WALL.right} left={WALL.left} />
-          <IsoBox cx={-2} cy={0} w={19} d={14.5} h={1.1} z={0} top="#8d6b3c" right="#7a5a31" left="#664a27" />
-          <IsoBox cx={-2} cy={7.6} w={15} d={1.8} h={0.7} z={4.2} top="#c9a24a" right="#a9863a" left="#8b6c2e" />
-          <IsoBox cx={-2} cy={0} w={6} d={4} h={2.2} z={HQ_HEIGHT[0]} top="#cbbfa6" right="#b3a68c" left="#968a72" />
+          <IsoBox cx={-2} cy={0} w={19} d={14.5} h={1.1} z={0} top="#c8982a" right="#b28722" left="#9a741c" />
+          <IsoBox cx={-2} cy={7.6} w={15} d={1.8} h={0.7} z={4.2} top="#ebbd51" right="#dfaa2c" left="#c6931c" />
+          <IsoBox cx={-2} cy={0} w={6} d={4} h={2.2} z={HQ_HEIGHT[0]} top="#b2b7bf" right="#999ea6" left="#7e828a" />
         </g>
       ),
     });
@@ -394,7 +394,7 @@ export function HqBlueprint({ stage, className }: { stage: number; className?: s
       node: (
         <g key="tower">
           {/* Pódio de recepção. */}
-          <IsoBox cx={0} cy={2} w={34} d={24} h={podiumHeight} top="#cfc7b4" right="#b1a894" left="#948b78" />
+          <IsoBox cx={0} cy={2} w={34} d={24} h={podiumHeight} top="#bdc0c6" right="#9da1a8" left="#81858b" />
           {/* Torre com faixas de vidro. */}
           <IsoBox
             cx={0}
@@ -403,7 +403,7 @@ export function HqBlueprint({ stage, className }: { stage: number; className?: s
             d={towerDepth}
             h={towerHeight}
             z={podiumHeight}
-            top="#d6cfbd"
+            top="#c5c8ce"
             right="#9fb9bd"
             left="#7d999e"
           />
@@ -422,9 +422,9 @@ export function HqBlueprint({ stage, className }: { stage: number; className?: s
               d={towerDepth * 0.62}
               h={4}
               z={podiumHeight + towerHeight}
-              top="#c9a24a"
-              right="#ad8738"
-              left="#8d6b2c"
+              top="#ebbd51"
+              right="#e2ab2c"
+              left="#c89419"
             />
           ) : null}
           {level >= 3 ? (

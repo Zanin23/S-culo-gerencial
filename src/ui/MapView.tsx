@@ -17,7 +17,7 @@ import { claimableNeighbors, countryInfo, tilesOfFaction } from '../game/map';
 import { capitalLabel, cityLabel } from '../game/names';
 import type { FactionId, Tile } from '../game/types';
 import { useGameStore } from '../store/gameStore';
-import { FACTION_HATCH_ANGLE, IllustratedAtlas, type IllustratedAtlasHandle } from './art/IllustratedAtlas';
+import { IllustratedAtlas, type IllustratedAtlasHandle } from './art/IllustratedAtlas';
 import { FlatAtlas, type FlatAtlasHandle } from './FlatAtlas';
 import { fmt } from './format';
 import type { GlobeMap, GlobeHover } from './globe/globe';
@@ -479,7 +479,6 @@ export function MapView() {
               <i
                 style={{
                   background: playerFaction.color,
-                  backgroundImage: `repeating-linear-gradient(${FACTION_HATCH_ANGLE[playerFaction.id] ?? 38}deg, rgba(255,255,255,.55) 0 1px, transparent 1px 3px)`,
                 }}
               />{' '}
               Seu grupo
@@ -492,7 +491,6 @@ export function MapView() {
                 <i
                   style={{
                     background: faction.color,
-                    backgroundImage: `repeating-linear-gradient(${FACTION_HATCH_ANGLE[faction.id] ?? 38}deg, rgba(255,255,255,.45) 0 1px, transparent 1px 3px)`,
                   }}
                 />{' '}
                 {faction.short}

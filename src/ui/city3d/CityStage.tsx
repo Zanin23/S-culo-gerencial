@@ -89,12 +89,12 @@ export function CityPlan2D({
     >
       <defs>
         <linearGradient id={`water-glow-${plan.cityId}`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#b7c9cd" />
-          <stop offset="100%" stopColor="#a5bcc2" />
+          <stop offset="0%" stopColor="#7ec8f7" />
+          <stop offset="100%" stopColor="#4db8e8" />
         </linearGradient>
         <linearGradient id={`land-glow-${plan.cityId}`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#ece8db" />
-          <stop offset="100%" stopColor="#ded8c7" />
+          <stop offset="0%" stopColor="#d8cdb2" />
+          <stop offset="100%" stopColor="#c2b294" />
         </linearGradient>
       </defs>
       <rect x={-half} y={-half} width={plan.size} height={plan.size} fill={`url(#water-glow-${plan.cityId})`} />
@@ -104,7 +104,7 @@ export function CityPlan2D({
       <path
         d={roads}
         fill="none"
-        stroke="#c9c3b5"
+        stroke="#ede4d0"
         strokeWidth={compact ? 30 : 13}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -112,13 +112,13 @@ export function CityPlan2D({
       <path
         d={roads}
         fill="none"
-        stroke="#aca79a"
+        stroke="#4b5563"
         strokeWidth={compact ? 15 : 4}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       {fabric.map(([zone, path]) => (
-        <path key={zone} d={path.join('')} fill={PLAN2D_ZONES[zone] ?? '#b9ae99'} />
+        <path key={zone} d={path.join('')} fill={PLAN2D_ZONES[zone] ?? '#a8ddb5'} />
       ))}
       {!compact && <TreeDots plan={plan} />}
       {plan.plots.map((plot) => {
@@ -131,7 +131,7 @@ export function CityPlan2D({
             cy={-plot.y}
             r={compact ? 42 : 24}
             fill={isHq ? 'rgba(47,179,154,0.9)' : isChosen ? 'rgba(216,180,106,0.92)' : 'rgba(216,180,106,0.45)'}
-            stroke={isHq ? '#8fe3d2' : '#c9a25f'}
+            stroke={isHq ? '#10b981' : '#f59e0b'}
             strokeWidth={compact ? 10 : 5}
             className={onPickPlot ? 'city-plan2d__plot' : undefined}
             onClick={onPickPlot ? () => onPickPlot(plot) : undefined}
@@ -146,22 +146,22 @@ export function CityPlan2D({
 
 /** Cores do tecido urbano na planta 2D, por zona. */
 const PLAN2D_ZONES: Record<string, string> = {
-  centro: '#8d939a',
-  residencial: '#c2b096',
-  industrial: '#a3aeae',
-  periferia: '#d3c3a8',
+  centro: '#93c5fd',
+  residencial: '#fbbf24',
+  industrial: '#7dd3fc',
+  periferia: '#a7f3d0',
 };
 
 /** Cores do tecido urbano na planta 2D, por tipologia. */
 const PLAN2D_KINDS: Record<string, string> = {
-  casa: '#6d5f4c',
-  villa: '#77664f',
-  solar: '#7b786d',
-  predio: '#8a8a80',
-  comercial: '#7e9199',
-  torre: '#8fa9b3',
-  galpao: '#6f7a7c',
-  marco: '#9bb0b6',
+  casa: '#e4572e',
+  villa: '#c94f6d',
+  solar: '#f2a03d',
+  predio: '#ffffff',
+  comercial: '#38bdf8',
+  torre: '#5b8def',
+  galpao: '#94a3b8',
+  marco: '#f59e0b',
 };
 
 function WaterMask({ plan }: { plan: CityPlan }) {
@@ -182,7 +182,7 @@ function WaterMask({ plan }: { plan: CityPlan }) {
             y={-y - step * plan.cell}
             width={(i - start) * plan.cell}
             height={step * plan.cell + 1}
-            fill="#b3c6ca"
+            fill="#35a8dd"
             opacity={1}
           />,
         );
@@ -212,7 +212,7 @@ function ParkMask({ plan }: { plan: CityPlan }) {
             y={-y - step * plan.cell}
             width={(i - start) * plan.cell}
             height={step * plan.cell + 1}
-            fill="#a8bf8f"
+            fill="#58b368"
             opacity={1}
           />,
         );
@@ -236,7 +236,7 @@ function TreeDots({ plan }: { plan: CityPlan }) {
           cx={tree.x}
           cy={-tree.y}
           r={Math.max(3, tree.s * 0.55)}
-          fill="#8ba474"
+          fill="#43a047"
           opacity={0.85}
         />
       ))}
