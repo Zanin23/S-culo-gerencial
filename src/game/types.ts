@@ -60,7 +60,9 @@ export type TechId =
 export type MarketKey = 'alimentos' | 'energia' | 'materias' | 'bens';
 
 /** Linhas de negócio das operações urbanas. */
-export type SectorKey = 'fazenda' | 'varejo' | 'porto' | 'industria' | 'fabrica' | 'financas';
+export type SectorKey = 'quiosque' | 'cafe' | 'varejo' | 'restaurante' | 'farmacia' | 'academia' | 'mercado' | 'fazenda' | 'escritorio' | 'hotel' | 'financas' | 'industria' | 'shopping' | 'porto' | 'fabrica';
+
+export type ImprovementKey = 'team' | 'marketing' | 'quality';
 
 export type GamePhase = 'playing' | 'victory' | 'defeat';
 
@@ -118,10 +120,14 @@ export interface Operation {
   sector: SectorKey;
   /** Quantidade de módulos operando na cidade (1 a 3). */
   units: number;
-  /** Expansões físicas compradas (0–3): a unidade cresce em área e altura. */
+  /** Expansões físicas compradas (0–3): a negócio cresce em área e altura. */
   build?: number;
   /** Expansões do ramo de negócio compradas (0–3). */
   range?: number;
+  /** Melhorias simples do negócio (0–3 cada; saves antigos valem 0). */
+  team?: number;
+  marketing?: number;
+  quality?: number;
   openedCycle: number;
 }
 
@@ -217,11 +223,11 @@ export interface CycleReport {
   deltas: Flow;
   production: Flow;
   consumption: Flow;
-  /** Receita operacional do ciclo, em caixa. Opcional para saves antigos. */
+  /** Receita operacional do mês, em caixa. Opcional para saves antigos. */
   income?: number;
-  /** Despesas do ciclo, em caixa. */
+  /** Despesas do mês, em caixa. */
   expenses?: number;
-  /** Caixa ao fim do ciclo. */
+  /** Caixa ao fim do mês. */
   cash?: number;
   completed: string[];
   events: string[];
@@ -273,6 +279,8 @@ export interface GameState {
   seed: number;
   rngState: number;
   cycle: number;
+  /** Dia atual dentro do mês (0–29). Saves antigos começam no dia 0. */
+  day?: number;
   phase: GamePhase;
   playerFactionId: FactionId;
   createdAt: number;

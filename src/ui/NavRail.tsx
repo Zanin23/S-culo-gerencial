@@ -11,16 +11,16 @@ import { cx, Tooltip } from './primitives';
 
 const PRIMARY: Array<{ view: ViewKey; label: string; icon: string }> = [
   { view: 'map', label: 'Mundo', icon: 'Map' },
-  { view: 'city', label: 'Cidade', icon: 'Building2' },
-  { view: 'companies', label: 'Empresas', icon: 'Store' },
-  { view: 'units', label: 'Obras', icon: 'Blocks' },
+  { view: 'city', label: 'Meus lugares', icon: 'MapPin' },
+  { view: 'companies', label: 'Negócios', icon: 'Store' },
+  { view: 'units', label: 'Melhorias', icon: 'Sparkles' },
   { view: 'economy', label: 'Finanças', icon: 'Coins' },
   { view: 'objectives', label: 'Metas', icon: 'Award' },
 ];
 
 const SECONDARY: Array<{ view: ViewKey; label: string; icon: string; hint: string }> = [
-  { view: 'construction', label: 'Estruturas', icon: 'Hammer', hint: 'Construir na praça' },
-  { view: 'expansion', label: 'Expansão', icon: 'Target', hint: 'Licenciar novas praças' },
+  { view: 'construction', label: 'Melhorias do país', icon: 'Hammer', hint: 'Logística, escritório, segurança…' },
+  { view: 'expansion', label: 'Países novos', icon: 'Target', hint: 'Licença para operar em outro país' },
   { view: 'tech', label: 'P&D', icon: 'FlaskConical', hint: 'Pesquisar tecnologias' },
   { view: 'diplomacy', label: 'Acordos', icon: 'Handshake', hint: 'Presentes e parcerias' },
   { view: 'chronicle', label: 'Relatório', icon: 'ScrollText', hint: 'Histórico da campanha' },

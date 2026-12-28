@@ -50,7 +50,7 @@ function completeProjects(state: GameState, completed: string[]): void {
     if (project.kind === 'construcao' && project.building) {
       if (!tile || tile.owner !== project.factionId) {
         refund(state, project, 0.5, 0.5, 0);
-        logEntry(state, 'construcao', `Obra perdida: a praça de ${tile?.name ?? 'destino'} não pertence mais a ${FACTIONS[project.factionId].short}.`, project.factionId);
+        logEntry(state, 'construcao', `Obra perdida: a país de ${tile?.name ?? 'destino'} não pertence mais a ${FACTIONS[project.factionId].short}.`, project.factionId);
       } else {
         const level = Math.min(3, project.targetLevel ?? tile.buildings[project.building] + 1);
         tile.buildings[project.building] = level;
@@ -72,7 +72,7 @@ function completeProjects(state: GameState, completed: string[]): void {
         logEntry(state, 'expansao', `${FACTIONS[project.factionId].short}: a licença para ${tile.name} foi perdida — outra companhia chegou primeiro.`, project.factionId);
       } else if (tilesOfFaction(state.tiles, project.factionId).length >= adminCapacityOfState(state, project.factionId)) {
         refund(state, project, 0.8, 0.8, 1);
-        logEntry(state, 'expansao', `${FACTIONS[project.factionId].short}: entrada em ${tile.name} cancelada por falta de capacidade administrativa.`, project.factionId);
+        logEntry(state, 'expansao', `${FACTIONS[project.factionId].short}: entrada em ${tile.name} cancelada por falta de países que sua equipe cuida.`, project.factionId);
       } else {
         tile.owner = project.factionId;
         tile.unrest = clamp(tile.unrest + 25, 0, 100);
@@ -120,7 +120,7 @@ export const INSOLVENCY_CYCLES = 6;
 
 /**
  * Sem guerra, a saída do jogo é financeira: caixa zerado com resultado negativo
- * por seis ciclos encerra a companhia. As filiais fecham e os mercados voltam a
+ * por seis meses encerra a companhia. As filiais fecham e os mercados voltam a
  * ficar livres para expansão.
  */
 export function resolveInsolvency(state: GameState): FactionId[] {
@@ -129,7 +129,7 @@ export function resolveInsolvency(state: GameState): FactionId[] {
     const faction = state.factions[id];
     if (faction.eliminated) continue;
     if (faction.deficitCycles === 3) {
-      logEntry(state, 'economia', `${FACTIONS[id].short}: terceiro ciclo no vermelho. Sem caixa, a operação começa a fechar filiais.`, id);
+      logEntry(state, 'economia', `${FACTIONS[id].short}: terceiro mês no vermelho. Sem caixa, a operação começa a fechar filiais.`, id);
       continue;
     }
     if (faction.deficitCycles < INSOLVENCY_CYCLES) continue;
@@ -144,7 +144,7 @@ export function resolveInsolvency(state: GameState): FactionId[] {
     }
     state.projects = state.projects.filter((project) => project.factionId !== id);
     fallen.push(id);
-    logEntry(state, 'sistema', `${FACTIONS[id].name} entrou em insolvência: ${closed} filial(is) e ${tiles.length} mercado(s) foram encerrados.`, id);
+    logEntry(state, 'sistema', `${FACTIONS[id].name} entrou em insolvência: ${closed} negócio(s) e ${tiles.length} mercado(s) foram encerrados.`, id);
   }
   return fallen;
 }
@@ -162,7 +162,7 @@ function checkEnd(state: GameState): void {
   if (scoreOf(state, playerId) >= VICTORY_TARGET) {
     state.phase = 'victory';
     state.victoryCycle = state.cycle;
-    logEntry(state, 'sistema', `Liderança consolidada no ciclo ${state.cycle}. ${FACTIONS[playerId].name} dita o mercado global.`, playerId);
+    logEntry(state, 'sistema', `Liderança consolidada no mês ${state.cycle}. ${FACTIONS[playerId].name} dita o mercado global.`, playerId);
     return;
   }
   for (const id of Object.keys(state.factions) as FactionId[]) {
@@ -176,14 +176,7 @@ function checkEnd(state: GameState): void {
   }
 }
 
-export function advanceCycle(state: GameState): AdvanceResult {
-  if (state.phase !== 'playing') {
-    return { ok: false, state, report: null, message: 'A campanha já foi encerrada.' };
-  }
-  if (state.pendingEventId) {
-    return { ok: false, state, report: null, message: 'Resolva o evento pendente antes de avançar.' };
-  }
-  const next = structuredClone(state);
+function advanceMonthInPlace(next: GameState, economyAlreadyApplied: boolean): AdvanceResult {
   const startStocks = { ...next.factions[next.playerFactionId].stocks };
   const previousLogIds = new Set(next.log.map((entry) => entry.id));
   const completed: string[] = [];
@@ -191,14 +184,14 @@ export function advanceCycle(state: GameState): AdvanceResult {
   next.cycle += 1;
   next.modifiers = next.modifiers.filter((m) => m.untilCycle >= next.cycle);
   next.offers = next.offers.filter((o) => o.expiresCycle >= next.cycle);
-  next.projects = next.projects.filter((p) => !state.factions[p.factionId]?.eliminated);
+  next.projects = next.projects.filter((p) => !next.factions[p.factionId]?.eliminated);
 
   completeProjects(next, completed);
 
   let playerEco: ReturnType<typeof applyEconomy> | null = null;
   for (const id of Object.keys(next.factions) as FactionId[]) {
     if (!next.factions[id].eliminated) {
-      const eco = applyEconomy(next, id);
+      const eco = applyEconomy(next, id, economyAlreadyApplied ? { cashFraction: 0 } : {});
       if (id === next.playerFactionId) playerEco = eco;
     }
   }
@@ -254,9 +247,50 @@ export function advanceCycle(state: GameState): AdvanceResult {
     ? 'Liderança de mercado consolidada! A campanha foi vencida.'
     : next.phase === 'defeat'
       ? 'A campanha terminou em derrota.'
-      : `Ciclo ${next.cycle} concluído.`;
+      : `Mês ${next.cycle} concluído.`;
 
   return { ok: true, state: next, report, message };
+}
+
+export function advanceCycle(state: GameState): AdvanceResult {
+  if (state.phase !== 'playing') return { ok: false, state, report: null, message: 'A campanha já foi encerrada.' };
+  const next = structuredClone(state);
+  next.day = 0;
+  return advanceMonthInPlace(next, false);
+}
+
+export const DAYS_PER_MONTH = 30;
+
+/**
+ * Tempo real: cada tick é 1 dia. O caixa recebe 1/30 do resultado mensal todo
+ * dia; no fim do mês rodam obras, rivais, mercado e eventos. Evento pendente
+ * não trava o relógio.
+ */
+export function advanceDays(state: GameState, days: number): AdvanceResult {
+  if (state.phase !== 'playing' || days <= 0) return { ok: state.phase === 'playing', state, report: null, message: '' };
+  const next = structuredClone(state);
+  let report: CycleReport | null = null;
+  const completed: string[] = [];
+  const events: string[] = [];
+  for (let i = 0; i < Math.floor(days) && next.phase === 'playing'; i += 1) {
+    next.day = (next.day ?? 0) + 1;
+    for (const id of Object.keys(next.factions) as FactionId[]) {
+      if (!next.factions[id].eliminated) {
+        applyEconomy(next, id, { cashFraction: 1 / DAYS_PER_MONTH, monthlyDynamics: false });
+      }
+    }
+    if ((next.day ?? 0) >= DAYS_PER_MONTH) {
+      next.day = 0;
+      const result = advanceMonthInPlace(next, true);
+      report = result.report;
+      if (report) { completed.push(...report.completed); events.push(...report.events); }
+    }
+  }
+  if (report) {
+    report = { ...report, completed, events, notable: completed.length > 0 || events.length > 0 || next.phase !== 'playing' };
+    next.lastReport = report;
+  }
+  return { ok: true, state: next, report, message: report?.completed.length ? report.completed.join(' · ') : '' };
 }
 
 // ── UI helpers ──────────────────────────────────────────────────────────────

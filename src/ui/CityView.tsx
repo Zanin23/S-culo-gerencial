@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { COUNTRY_BY_ID, cityById } from '../game/atlas';
 import { getCityPlan } from '../game/cityPlan';
-import { FACTIONS, HQ_STAGES, MAX_HQ_BUILD } from '../game/constants';
+import { FACTIONS, HQ_STAGES, MAX_HQ_BUILD, SECTORS } from '../game/constants';
 import { developmentOf, moneyOf, SALARY_PER_POP, TAX_PER_POP, territoryProduction } from '../game/economy';
 import { HQ_DISTRICTS, seatBuildLevel } from '../game/hq';
 import { cityLabel } from '../game/names';
+import { playerPlaces } from '../game/places';
+import { operationOutput } from '../game/operations';
+import { techEffects } from '../game/economy';
 import { useGameStore } from '../store/gameStore';
 import { CityStage } from './city3d/CityStage';
 import { fmt, money, trendClass } from './format';
@@ -25,23 +28,36 @@ export function CityView() {
   const setCityMode = useGameStore((s) => s.setCityMode);
   const setView = useGameStore((s) => s.setView);
   const openSeat = useGameStore((s) => s.openSeat);
+  const viewedCityId = useGameStore((s) => s.viewedCityId);
+  const viewedOperationId = useGameStore((s) => s.viewedOperationId);
+  const viewCity = useGameStore((s) => s.viewCity);
+  const speed = useGameStore((s) => s.speed);
   const [tab, setTab] = useState<'gestao' | 'sede'>('gestao');
   const [floor, setFloor] = useState(1);
 
   const seat = game?.city ?? null;
-  const plan = useMemo(() => (seat ? getCityPlan(seat.cityId, 0) : null), [seat]);
-  const plot = useMemo(
-    () => (plan && seat ? plan.plots.find((candidate) => candidate.id === seat.plotId) ?? null : null),
-    [plan, seat],
-  );
-  const city = seat ? cityById(seat.cityId) : null;
-  const country = seat ? COUNTRY_BY_ID[seat.countryId] : null;
+  const viewedId = viewedCityId ?? seat?.cityId ?? null;
+  const operation = game?.operations.find((op) => op.id === viewedOperationId)
+    ?? game?.operations.find((op) => op.factionId === game.playerFactionId && op.cityId === viewedId)
+    ?? null;
+  const isSeatCity = Boolean(seat && viewedId === seat.cityId && !operation);
+  const plan = useMemo(() => (viewedId ? getCityPlan(viewedId, 0) : null), [viewedId]);
+  const plot = useMemo(() => {
+    if (!plan) return null;
+    if (isSeatCity && seat) return plan.plots.find((candidate) => candidate.id === seat.plotId) ?? plan.plots[0] ?? null;
+    const seed = (operation?.id ?? viewedId ?? '').split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    return plan.plots[seed % Math.max(1, plan.plots.length)] ?? null;
+  }, [plan, seat, isSeatCity, operation, viewedId]);
+  const city = viewedId ? cityById(viewedId) : null;
+  const country = city ? COUNTRY_BY_ID[city.countryId] : null;
+  const markerLabel = operation ? `${SECTORS[operation.sector].short.toUpperCase()} · ${cityLabel(city?.name).toUpperCase()}` : 'SEDE · CONCÓRDIA';
+  const markerStage = operation ? Math.min(3, operation.units - 1 + (operation.build ?? 0)) : undefined;
   const hqLevel = game ? seatBuildLevel(game) : 0;
   const hqStage = HQ_STAGES[hqLevel];
 
   if (!game) return null;
 
-  if (!seat || !plan || !city) {
+  if (!seat || !plan || !city || !plot) {
     return (
       <div className="view-workspace">
         <div className="city-empty">
@@ -59,7 +75,7 @@ export function CityView() {
     );
   }
 
-  const capital = game.tiles[game.factions[game.playerFactionId].capitalId];
+  const capital = game.tiles[city.countryId];
   const player = game.factions[game.playerFactionId];
   const production = capital ? territoryProduction(game, capital, player) : null;
   const dev = capital ? developmentOf(capital) : 0;
@@ -78,11 +94,13 @@ export function CityView() {
       <div className="city-layout">
         <section className="city-main">
           <CityStage
-            cityId={seat.cityId}
-            mode={cityMode}
-            plotId={seat.plotId}
+            cityId={city.id}
+            mode={isSeatCity ? cityMode : 'overview'}
+            plotId={plot.id}
             floor={floor}
-            stage={hqLevel}
+            stage={markerStage ?? hqLevel}
+            markerLabel={markerLabel}
+            timeScale={speed === 0 ? 0 : speed === 1 ? 1 : speed === 2 ? 2.2 : 4}
             onEnterBuilding={() => setCityMode('interior')}
             onFail={() => setCityMode('overview')}
           >
@@ -104,7 +122,7 @@ export function CityView() {
                   role="tab"
                   aria-selected={cityMode === 'building'}
                 >
-                  <Icon name="Building2" size={13} /> Sede
+                  <Icon name="Building2" size={13} /> {isSeatCity ? 'Sede' : 'Negócio'}
                 </button>
                 <button
                   type="button"
@@ -125,8 +143,8 @@ export function CityView() {
               <strong>{cityLabel(city.name)}</strong>
               <span>{country?.name} · {country?.continent} · {fmt(city.pop)} hab.</span>
               <div className="city-caption__meta">
-                <span>Distrito <b>{seat.district}</b></span>
-                <span>Lote <b>{seat.plotId.split('-').pop()}</b></span>
+                <span>{operation ? SECTORS[operation.sector].name : `Distrito ${seat.district}`}</span>
+                <span>{isSeatCity ? 'Sua sede' : operation ? 'Seu negócio nesta cidade' : 'Cidade do seu grupo'}</span>
                 <span><b>{fmt(plan.stats.blocks)}</b> quadras</span>
                 <span>
                   <b>{cityMode === 'building' ? `${floor} pisos` : cityMode === 'interior' ? 'interior' : 'visão geral'}</b>
@@ -134,7 +152,7 @@ export function CityView() {
               </div>
             </div>
 
-            {cityMode === 'building' && (
+            {isSeatCity && cityMode === 'building' && (
               <div className="city-floors" role="group" aria-label="Pisos no corte da sede">
                 <span className="city-floors__label">Pisos</span>
                 {FLOOR_LABELS.map(([level, label]) => (
@@ -152,7 +170,7 @@ export function CityView() {
               </div>
             )}
 
-            {cityMode === 'interior' && (
+            {isSeatCity && cityMode === 'interior' && (
               <div className="city-inside">
                 <div>
                   <strong>Sala de comando</strong>
@@ -169,9 +187,9 @@ export function CityView() {
         <aside className="city-side">
           <header className="city-side__head">
             <div>
-              <div className="eyebrow">Sede do grupo</div>
+              <div className="eyebrow">{operation ? `${SECTORS[operation.sector].name} · seu negócio` : 'Sede do grupo'}</div>
               <h2>{cityLabel(city.name)}</h2>
-              <span>{country?.name} · fundada no ciclo {seat.foundedCycle}</span>
+              <span>{country?.name} · {operation ? `lucra ${money(operationOutput(game, operation, techEffects(game.factions[game.playerFactionId]).operationsMult).net, true)}/mês` : `sede desde o mês ${seat.foundedCycle}`}</span>
             </div>
             <span className="crest" style={{ borderColor: FACTIONS.concordia.color, color: FACTIONS.concordia.color }}>
               {FACTIONS.concordia.short.slice(0, 1)}
@@ -199,6 +217,15 @@ export function CityView() {
             </button>
           </div>
 
+          <div className="places-list" style={{ padding: '10px 14px 0' }}>
+            {playerPlaces(game).map((place) => (
+              <button key={place.id} type="button" className="place-card" onClick={() => viewCity(place.cityId, place.operationId ?? null)}>
+                <Badge tone={place.kind === 'sede' ? 'gold' : 'teal'} icon={place.kind === 'sede' ? 'Landmark' : 'Store'}>{place.kind === 'sede' ? 'Sede' : 'Negócio'}</Badge>
+                <strong>{place.label}</strong>
+                <small>{place.countryName} · clique para ver esta cidade</small>
+              </button>
+            ))}
+          </div>
           <div className="city-side__scroll">
             {tab === 'gestao' ? (
               <>
@@ -211,7 +238,7 @@ export function CityView() {
                   <div>
                     <span>População</span>
                     <strong>{fmt(capital?.pop ?? 0)}</strong>
-                    <small>hab. no país-sede</small>
+                    <small>nível da cidade/país</small>
                   </div>
                   <div>
                     <span>Distrito</span>
@@ -221,7 +248,7 @@ export function CityView() {
                 </div>
 
                 <section>
-                  <SectionHeader eyebrow="Produção local" title="Fluxo da capital" icon="Factory" />
+                  <SectionHeader eyebrow="Dinheiro local" title="Entradas e custos do país" icon="Factory" />
                   <div className="city-flow">
                     {flow.map((entry) => (
                       <div className="city-flow__row" key={entry.key}>
@@ -232,12 +259,12 @@ export function CityView() {
                         <b className={trendClass(entry.value)}>{money(entry.value, true)}</b>
                       </div>
                     ))}
-                    {!flow.length && <p className="city-side__muted">Sem produção registrada neste ciclo.</p>}
+                    {!flow.length && <p className="city-side__muted">Sem movimento registrado.</p>}
                   </div>
                 </section>
 
                 <section>
-                  <SectionHeader eyebrow="Estruturas" title="No país-sede" icon="Landmark" />
+                  <SectionHeader eyebrow="Melhorias do país" title="O que já existe aqui" icon="Landmark" />
                   <div className="city-buildings">
                     {capital
                       ? (Object.entries(capital.buildings) as Array<[keyof typeof capital.buildings, number]>)
@@ -251,7 +278,7 @@ export function CityView() {
                       : null}
                   </div>
                   <button type="button" className="button button--ghost button--block" onClick={() => setView('construction')}>
-                    <Icon name="Hammer" size={14} /> Abrir estruturas
+                    <Icon name="Hammer" size={14} /> Melhorar este país
                   </button>
                 </section>
               </>
@@ -271,7 +298,7 @@ export function CityView() {
                     <span><b>{HQ_STAGES.slice(0, hqLevel + 1).reduce((sum, item) => sum + item.admin, 0)}</b> vagas extras</span>
                   </div>
                   <button type="button" className="button button--gold button--block" onClick={() => setView('units')}>
-                    <Icon name="Blocks" size={14} /> Abrir Construção
+                    <Icon name="Blocks" size={14} /> Melhorar a sede
                   </button>
                 </section>
 
@@ -320,7 +347,7 @@ export function CityView() {
 
           <footer className="city-side__foot">
             <Badge tone="teal" icon="Map">{fmt(Object.keys(game.tiles).length)} países</Badge>
-            <span className="city-side__muted">Sede real, regras reais: o distrito já entra no cálculo do ciclo.</span>
+            <span className="city-side__muted">Clique num lugar acima para trocar de cidade.</span>
           </footer>
         </aside>
       </div>

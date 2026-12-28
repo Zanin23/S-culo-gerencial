@@ -24,8 +24,9 @@ import {
 } from '../game/economy';
 import { getRelation, relationStatus } from '../game/diplomacy';
 import { cityOfOperation, operationOutput } from '../game/operations';
+import { projectDaysLeft, projectProgress } from '../game/time';
 import { neighborsOf, tilesOfFaction } from '../game/map';
-import { canBuild, expansionPreview } from '../game/commands';
+import { canBuild, countryAccess, expansionPreview } from '../game/commands';
 import type { BuildingKey, FactionId, GameState, Tile } from '../game/types';
 import { useGameStore } from '../store/gameStore';
 import { fmt, money, trendClass } from './format';
@@ -38,57 +39,30 @@ type Tab = 'resumo' | 'estruturas' | 'acoes';
 export function ClaimCard({ tile, game, compact = false }: { tile: Tile; game: GameState; compact?: boolean }) {
   const playerId = game.playerFactionId;
   const expand = useGameStore((s) => s.expand);
-  const projectCount = game.projects.filter((p) => p.factionId === playerId).length;
-  const ownTiles = tilesOfFaction(game.tiles, playerId).length;
-  const reserved = ownTiles + game.projects.filter((p) => p.factionId === playerId && p.kind === 'expansao').length;
-  const capacity = adminCapacityOfState(game, playerId);
   const player = game.factions[playerId];
+  const access = countryAccess(game, playerId, tile);
   const preview = expansionPreview(game, playerId, tile);
-  const inProgress = game.projects.some((p) => p.kind === 'expansao' && p.tileId === tile.id);
-
-  const reasons: string[] = [];
-  if (preview.owned) reasons.push('A praça já tem licença de outra companhia.');
-  if (!preview.adjacent) reasons.push('Nenhuma praça sua é vizinha deste mercado.');
-  if (preview.adjacent && preview.dev < preview.required) reasons.push(`Desenvolvimento insuficiente na base (${preview.dev}/${preview.required}).`);
-  if (reserved >= capacity) reasons.push(`Capacidade administrativa esgotada (${reserved}/${capacity}).`);
-  if (projectCount >= projectSlotsOf(player)) reasons.push('Sem vagas de projeto disponíveis.');
-  if (inProgress) reasons.push('Licenciamento já em andamento.');
-  if (player.stocks.creditos + 1e-9 < preview.cost.creditos) {
-    reasons.push(`Caixa insuficiente: faltam ${money(preview.cost.creditos - player.stocks.creditos)}.`);
-  }
-
-  const disabled = reasons.length > 0;
   return (
     <div className={cx('claim-card', compact && 'claim-card--compact')}>
       <div className="claim-card__head">
         <div>
-          <div className="claim-card__eyebrow">{TERRAIN[tile.terrain].name} · {NODES[tile.node].name}</div>
+          <div className="claim-card__eyebrow">{tile.continent} · {TERRAIN[tile.terrain].name}</div>
           <strong>{tile.name}</strong>
           <div className="claim-card__tags">
-            <Badge tone="teal" icon="Target">Valor {tile.strategic}/3</Badge>
-            <Badge tone="neutral" icon="Users">{Math.round(tile.pop)} pop</Badge>
+            <Badge tone={access.adjacent ? 'teal' : 'gold'} icon="Map">{access.adjacent ? 'Vizinho: mais barato' : 'Distante: licença mais cara'}</Badge>
+            <Badge tone="neutral" icon="Users">{tile.cityCount} cidades</Badge>
           </div>
         </div>
-        <span className="claim-card__dev">{preview.dev}<small>base</small></span>
+        <span className="claim-card__dev">{access.months}<small>{access.months === 1 ? 'mês' : 'meses'}</small></span>
       </div>
       <div className="claim-card__meta">
         <Cost cost={preview.cost} stocks={player.stocks} />
-        <span className={cx('claim-card__req', preview.dev >= preview.required ? 'is-ok' : 'is-bad')}>
-          <Icon name={preview.dev >= preview.required ? 'Check' : 'AlertTriangle'} size={12} />
-          Exige {preview.required} dev. na base
-        </span>
+        <span className="claim-card__req is-ok"><Icon name="Info" size={12} /> {access.reason}</span>
       </div>
-      {preview.anchor ? <div className="claim-card__anchor"><Icon name="Map" size={12} /> Base: {preview.anchor.name} ({preview.dev} dev.)</div> : null}
-      {reasons.length ? <div className="disabled-note">{reasons[0]}</div> : null}
-      <button
-        className="button button--primary button--block"
-        disabled={disabled}
-        onClick={() => expand(tile.id)}
-        type="button"
-      >
+      <button className="button button--primary button--block" disabled={access.status !== 'available'} onClick={() => expand(tile.id)} type="button">
         <Icon name="Target" size={14} />
-        {inProgress ? 'Licenciamento em andamento' : 'Abrir licença de praça'}
-        <span className="button__meta">2 ciclos</span>
+        {access.status === 'available' ? `Comprar licença de ${tile.name}` : access.status === 'own' ? 'Você já tem licença aqui' : 'Licença indisponível agora'}
+        <span className="button__meta">{access.months} {access.months === 1 ? 'mês' : 'meses'}</span>
       </button>
     </div>
   );
@@ -126,13 +100,13 @@ function BuildRow({ tile, game, building }: { tile: Tile; game: GameState; build
         ) : null}
         {project ? (
           <div className="build-row__progress">
-            <ProgressBar value={Math.max(0, game.cycle - project.startedCycle)} max={Math.max(1, project.completesCycle - project.startedCycle)} tone="teal" thin />
-            <small>Nível {project.targetLevel} · conclui no ciclo {project.completesCycle}</small>
+            <ProgressBar value={projectProgress(game, project) * 100} max={100} tone="teal" thin />
+            <small>Nível {project.targetLevel} · pronto em {projectDaysLeft(game, project)} dias</small>
           </div>
         ) : level < 3 ? (
           <div className="build-row__action">
             <Cost cost={nextSpec.cost} stocks={game.factions[playerId].stocks} compact />
-            <span className="build-row__cycles"><Icon name="SkipForward" size={11} /> {nextSpec.cycles}c</span>
+            <span className="build-row__cycles"><Icon name="SkipForward" size={11} /> {nextSpec.cycles} meses</span>
             <button className="button button--tiny button--primary" disabled={!check.ok} onClick={() => build(tile.id, building)} type="button">
               {level === 0 ? 'Construir' : 'Melhorar'}
             </button>
@@ -174,7 +148,7 @@ export function TerritoryPanel() {
   const neutralNeighbors = neighbors.filter((n) => n.owner === null);
   const popCap = 10 + dev * 0.85 + (capital ? 8 : 0);
 
-  const strategicText = tile.strategic === 3 ? 'Praça decisiva para o mercado global' : tile.strategic === 2 ? 'Praça de alto valor comercial' : 'Praça de valor comum';
+  const strategicText = tile.strategic === 3 ? 'País muito valioso' : tile.strategic === 2 ? 'País valioso' : 'País comum';
 
   const marketOps = game.operations
     .filter((op) => op.countryId === tile.id)
@@ -197,7 +171,7 @@ export function TerritoryPanel() {
       <header className="context-head context-head--tile">
         <div className="context-head__main">
           <div className="eyebrow">
-            {owner ? owner.name : 'Praça aberta'}
+            {owner ? owner.name : 'País neutro'}
             {capital ? ' · Capital' : ''}
             {relation ? ` · ${relationBadge?.label}` : ''}
           </div>
@@ -207,7 +181,7 @@ export function TerritoryPanel() {
             <span className="tile-subline__sep">·</span>
             <span>{NODES[tile.node].name}</span>
             <span className="tile-subline__sep">·</span>
-            <span>{tile.strategic}/3 estratégico</span>
+            <span>valor {tile.strategic}/3</span>
             <span className="tile-subline__sep">·</span>
             <span>{tile.provinceCount} províncias · {tile.cityCount} cidades</span>
           </div>
@@ -223,11 +197,11 @@ export function TerritoryPanel() {
 
       <div className="tile-strip">
         <span className={cx('tile-status', isOwn && 'is-own')}>
-          <i /> {isOwn ? 'Sua praça' : isNeutral ? 'Praça sem licença' : 'Praça de outra companhia'}
+          <i /> {isOwn ? 'Você tem licença aqui' : isNeutral ? 'País neutro: dá para licenciar' : 'País de um rival'}
         </span>
-        <span className="tile-strip__dev">{dev} <small>dev.</small></span>
+        <span className="tile-strip__dev">{dev} <small>nível</small></span>
         <button className="text-button text-button--small" onClick={() => selectTile(null)} type="button">
-          Painel da companhia <Icon name="ChevronRight" size={12} />
+          Resumo do grupo <Icon name="ChevronRight" size={12} />
         </button>
       </div>
 
@@ -236,7 +210,7 @@ export function TerritoryPanel() {
           <Icon name="ScrollText" size={14} /> Resumo
         </button>
         <button className={cx('context-tab', tab === 'estruturas' && 'is-active')} onClick={() => setTab('estruturas')} type="button" role="tab" aria-selected={tab === 'estruturas'}>
-          <Icon name="Hammer" size={14} /> Estruturas {isOwn ? <span className="tab-count">{used}/{slots}</span> : null}
+          <Icon name="Hammer" size={14} /> Melhorias do país {isOwn ? <span className="tab-count">{used}/{slots}</span> : null}
         </button>
         <button className={cx('context-tab', tab === 'acoes' && 'is-active')} onClick={() => setTab('acoes')} type="button" role="tab" aria-selected={tab === 'acoes'}>
           <Icon name="Target" size={14} /> Ações
@@ -249,10 +223,12 @@ export function TerritoryPanel() {
             {isOwn ? (
               <section className="tile-actions-row">
                 <button className="button button--ghost button--small" onClick={() => setTab('estruturas')} type="button"><Icon name="Hammer" size={14} /> Construir</button>
-                <button className="button button--ghost button--small" onClick={() => setView('companies')} type="button"><Icon name="Store" size={14} /> Abrir unidade</button>
+                <button className="button button--ghost button--small" onClick={() => setView('companies')} type="button"><Icon name="Store" size={14} /> Abrir negócio</button>
                 <button className="button button--ghost button--small" onClick={() => setView('diplomacy')} type="button"><Icon name="Handshake" size={14} /> Parcerias</button>
               </section>
             ) : null}
+
+            {!isOwn ? <ClaimCard tile={tile} game={game} /> : null}
 
             <section className="stat-grid">
               <div className="tile-stat">
@@ -261,22 +237,22 @@ export function TerritoryPanel() {
                 <ProgressBar value={tile.pop} max={popCap} tone="blue" thin />
               </div>
               <div className="tile-stat">
-                <span><Icon name="Landmark" size={13} /> Desenvolvimento</span>
+                <span><Icon name="Landmark" size={13} /> Nível das cidades</span>
                 <strong>{dev} <small>/ 100</small></strong>
                 <ProgressBar value={dev} max={100} tone="teal" thin />
               </div>
               <div className="tile-stat">
-                <span><Icon name="Hammer" size={13} /> Espaços</span>
+                <span><Icon name="Hammer" size={13} /> Espaço para melhorias</span>
                 <strong>{used} <small>/ {slots}</small></strong>
                 <ProgressBar value={used} max={slots} tone="gold" thin />
               </div>
               <div className="tile-stat">
-                <span><Icon name="Store" size={13} /> Unidades</span>
-                <strong>{marketOps.reduce((sum, row) => sum + row.units, 0)} <small>na praça</small></strong>
-                <small>{ownMarketOps.reduce((sum, row) => sum + row.units, 0)} da companhia</small>
+                <span><Icon name="Store" size={13} /> Negócios</span>
+                <strong>{marketOps.reduce((sum, row) => sum + row.units, 0)} <small>neste país</small></strong>
+                <small>{ownMarketOps.length} seus</small>
               </div>
               <div className="tile-stat">
-                <span><Icon name="AlertTriangle" size={13} /> Desordem</span>
+                <span><Icon name="AlertTriangle" size={13} /> Insatisfação</span>
                 <strong className={tile.unrest >= 50 ? 'tone-red' : tile.unrest >= 25 ? 'tone-gold' : 'tone-teal'}>{Math.round(tile.unrest)}%</strong>
                 <ProgressBar value={tile.unrest} max={100} tone={tile.unrest >= 50 ? 'red' : 'gold'} thin />
               </div>
@@ -288,7 +264,7 @@ export function TerritoryPanel() {
             </section>
 
             <section className="card">
-              <SectionHeader eyebrow="Resultado da praça" title="Receita e custo locais" icon="Coins" action={<Badge tone="neutral">{owner ? owner.short : 'Sem licença'}</Badge>} />
+              <SectionHeader eyebrow="Dinheiro do país" title="Entradas e custos locais" icon="Coins" action={<Badge tone="neutral">{owner ? owner.short : 'Sem licença'}</Badge>} />
               {prod ? (
                 <>
                   <div className="finance-facts">
@@ -297,10 +273,10 @@ export function TerritoryPanel() {
                     <div><span>Rede comercial</span><strong>{money(prod.commerceBase)}</strong></div>
                     <div><span>Pessoal e manutenção</span><strong className="tone-red">−{money(tile.pop * SALARY_PER_POP + prod.upkeep)}</strong></div>
                   </div>
-                  <p className="table-note">Estimativa por ciclo antes dos multiplicadores nacionais. As unidades de negócio entram na receita da companhia, não aqui.</p>
+                  <p className="table-note">Por mês. Seus negócios entram separados no lucro do grupo.</p>
                 </>
               ) : (
-                <EmptyState icon="Info" title="Praça sem licença">A companhia não opera nesta praça. Abra uma licença de operação para capturar receita local.</EmptyState>
+                <EmptyState icon="Info" title="País neutro">Compre a licença na aba Ações para abrir negócios nas cidades daqui.</EmptyState>
               )}
             </section>
 
@@ -318,7 +294,7 @@ export function TerritoryPanel() {
             </section>
 
             <section className="card">
-              <SectionHeader eyebrow="Estabilidade" title={tile.unrest >= 50 ? 'Praça inquieta' : tile.unrest >= 25 ? 'Tensão crescente' : 'Operação estável'} icon="Shield" />
+              <SectionHeader eyebrow="Estabilidade" title={tile.unrest >= 50 ? 'País inquieto' : tile.unrest >= 25 ? 'Tensão crescente' : 'Tudo estável'} icon="Shield" />
               <div className="unrest-summary">
                 <div className={cx('unrest-badge', tile.unrest >= 50 ? 'is-bad' : tile.unrest >= 25 ? 'is-warn' : 'is-ok')}>
                   <strong>{Math.round(tile.unrest)}</strong>
@@ -327,14 +303,14 @@ export function TerritoryPanel() {
                 <div>
                   <p>
                     {tile.unrest >= 50
-                      ? 'A operação local perde eficiência e protestos podem eclodir. Escritórios centrais e segurança patrimonial reduzem a desordem a cada ciclo.'
+                      ? 'Negócios vendem menos aqui. Escritório Central e Segurança melhoram isso com o tempo.'
                       : tile.unrest >= 25
-                        ? 'A insatisfação cresce. Escritórios centrais e investimento local reduzem a desordem a cada ciclo.'
-                        : 'A praça está estável. A desordem cai naturalmente com gestão e segurança patrimonial.'}
+                        ? 'A insatisfação cresce. Escritório Central e investimento local ajudam.'
+                        : 'Está estável. Segurança e boa gestão mantêm assim.'}
                   </p>
                   <div className="unrest-factors">
                     {tile.unrest >= 25 ? <Badge tone="gold" icon="AlertTriangle">Pressão social</Badge> : <Badge tone="teal" icon="Check">Ordem</Badge>}
-                    {tile.conqueredCycle && game.cycle - tile.conqueredCycle < 12 ? <Badge tone="gold" icon="Map">Praça recém-licenciada</Badge> : null}
+                    {tile.conqueredCycle && game.cycle - tile.conqueredCycle < 12 ? <Badge tone="gold" icon="Map">Licença nova</Badge> : null}
                     {isOwn ? <Badge tone="blue" icon="Landmark">Admin. {tile.buildings.administrativo}</Badge> : null}
                   </div>
                 </div>
@@ -343,15 +319,15 @@ export function TerritoryPanel() {
 
             {tileProjects.length ? (
               <section className="card">
-                <SectionHeader eyebrow="Em andamento" title="Projetos nesta praça" icon="Hammer" />
+                <SectionHeader eyebrow="Em andamento" title="Obras e licenças aqui" icon="Hammer" />
                 <div className="project-mini-list">
                   {tileProjects.map((project) => (
                     <div className="project-mini" key={project.id}>
                       <span className="project-mini__icon"><Icon name={project.kind === 'pesquisa' ? 'FlaskConical' : project.kind === 'expansao' ? 'Target' : 'Hammer'} size={15} /></span>
                       <div>
                         <strong>{project.label}</strong>
-                        <ProgressBar value={Math.max(0, game.cycle - project.startedCycle)} max={Math.max(1, project.completesCycle - project.startedCycle)} tone="teal" thin />
-                        <small>Conclui no ciclo {project.completesCycle} · {FACTIONS[project.factionId].short}</small>
+                        <ProgressBar value={projectProgress(game, project) * 100} max={100} tone="teal" thin />
+                        <small>Pronto em {projectDaysLeft(game, project)} dias · {FACTIONS[project.factionId].short}</small>
                       </div>
                     </div>
                   ))}
@@ -361,12 +337,12 @@ export function TerritoryPanel() {
 
             {!isOwn && ownerFaction ? (
               <section className="card foreign-summary">
-                <SectionHeader eyebrow="Companhia rival" title={FACTIONS[ownerFaction.id].name} icon="Globe2" />
+                <SectionHeader eyebrow="Grupo rival" title={FACTIONS[ownerFaction.id].name} icon="Globe2" />
                 <div className="foreign-summary__grid">
                   <div><span>Diretoria</span><strong>{FACTIONS[ownerFaction.id].leader}</strong></div>
                   <div><span>Relações</span><strong>{relation ? Math.round(relation.relation) : '—'}</strong></div>
                   <div><span>Tecnologias</span><strong>{ownerFaction.techs.length}</strong></div>
-                  <div><span>Unidades</span><strong>{foreignOperations}</strong></div>
+                  <div><span>Negócios</span><strong>{foreignOperations}</strong></div>
                 </div>
                 <p className="muted small">{FACTIONS[ownerFaction.id].description}</p>
                 {relation ? <div className="foreign-summary__pacts">
@@ -385,19 +361,19 @@ export function TerritoryPanel() {
           <>
             <section className="card build-overview">
               <div className="build-overview__row">
-                <span><Icon name="Hammer" size={14} /> Espaços construíveis</span>
+                <span><Icon name="Hammer" size={14} /> Espaço para melhorias</span>
                 <strong>{used} / {slots}</strong>
               </div>
               <ProgressBar value={used} max={slots} tone="teal" thin />
               <div className="build-overview__meta">
-                <span><Icon name="Coins" size={12} /> Manutenção: {prod ? fmt(prod.upkeep) : 0}/ciclo</span>
+                <span><Icon name="Coins" size={12} /> Manutenção: {prod ? money(prod.upkeep) : money(0)}/mês</span>
                 <span><Icon name="Wrench" size={12} /> Mão de obra: {jobs} postos</span>
               </div>
             </section>
             {!isOwn ? (
               <div className="callout callout--neutral">
                 <Icon name="Lock" size={16} />
-                <span><strong>Praça operada por {owner?.short}</strong><small>Estruturas só podem ser erguidas aqui com licença de operação ou expansão da companhia.</small></span>
+                <span><strong>País de {owner?.short}</strong><small>Você só constrói melhorias em países onde tem licença.</small></span>
               </div>
             ) : null}
             <section className="build-list">
@@ -407,7 +383,7 @@ export function TerritoryPanel() {
             </section>
             <div className="panel-note">
               <Icon name="Info" size={14} />
-              <p>Melhorar estruturas aumenta o desenvolvimento da praça e libera novos níveis com tecnologias. Obras ocupam uma vaga de projeto por vez.</p>
+              <p>Logística melhora seus negócios neste país (+4% de receita por nível). Escritório Central libera mais países. Obras levam meses e aparecem com barra de progresso.</p>
             </div>
           </>
         ) : null}
@@ -416,7 +392,7 @@ export function TerritoryPanel() {
           <>
             {isNeutral ? (
               <section>
-                <SectionHeader eyebrow="Licença de praça" title="Entrar neste mercado" icon="Target" />
+                <SectionHeader eyebrow="Licença" title="Entrar neste país" icon="Target" />
                 <ClaimCard tile={tile} game={game} />
               </section>
             ) : null}
@@ -424,20 +400,20 @@ export function TerritoryPanel() {
             {isOwn ? (
               <>
                 <section>
-                  <SectionHeader eyebrow="Vizinhança" title="Praças disponíveis" icon="Map" action={<Badge tone="teal">{neutralNeighbors.length}</Badge>} />
+                  <SectionHeader eyebrow="Vizinhança" title="Países vizinhos neutros" icon="Map" action={<Badge tone="teal">{neutralNeighbors.length}</Badge>} />
                   {neutralNeighbors.length ? (
                     <div className="claim-list">
                       {neutralNeighbors.map((neighbor) => <ClaimCard key={neighbor.id} tile={neighbor} game={game} compact />)}
                     </div>
                   ) : (
-                    <EmptyState icon="Map" title="Sem fronteiras livres">Todas as praças vizinhas já têm licença. Desenvolva a base ou negocie acordos com a companhia vizinha.</EmptyState>
+                    <EmptyState icon="Map" title="Sem vizinhos neutros">Você ainda pode clicar em qualquer país neutro distante no mapa e pagar a licença mais cara.</EmptyState>
                   )}
                 </section>
 
                 <section>
                   <SectionHeader
-                    eyebrow="Rede de unidades"
-                    title="Operações nesta praça"
+                    eyebrow="Negócios aqui"
+                    title="Negócios neste país"
                     icon="Store"
                     action={<Badge tone={ownMarketOps.length ? 'teal' : 'neutral'}>{ownMarketOps.length} sua(s)</Badge>}
                   />
@@ -450,20 +426,20 @@ export function TerritoryPanel() {
                           </span>
                           <div className="market-op__body">
                             <strong>{city?.name ?? 'Cidade'}</strong>
-                            <small>{SECTORS[op.sector].name} · {op.units} unidade{op.units > 1 ? 's' : ''} · {FACTIONS[op.factionId].short}</small>
+                            <small>{SECTORS[op.sector].name} · tamanho {op.units} · {FACTIONS[op.factionId].short}</small>
                           </div>
                           <span className={cx('market-op__revenue', op.factionId === playerId ? 'tone-teal' : 'muted')}>
                             {op.factionId === playerId ? fmt(revenue) : '—'}
                           </span>
                         </div>
                       ))}
-                      {marketOps.length > 8 ? <p className="table-note">Mais {marketOps.length - 8} unidades nesta praça — veja a rede completa em Empresas.</p> : null}
+                      {marketOps.length > 8 ? <p className="table-note">Mais {marketOps.length - 8} negócios neste país.</p> : null}
                     </div>
                   ) : (
-                    <EmptyState icon="Store" title="Nenhuma unidade nesta praça">Abra a primeira unidade em uma cidade desta praça para capturar receita local.</EmptyState>
+                    <EmptyState icon="Store" title="Nenhum negócio aqui">Abra um negócio numa cidade deste país.</EmptyState>
                   )}
                   <button className="button button--ghost button--block" onClick={() => setView('companies')} type="button">
-                    <Icon name="Store" size={14} /> Gerir unidades da companhia
+                    <Icon name="Store" size={14} /> Ver meus negócios
                   </button>
                 </section>
               </>
@@ -474,14 +450,14 @@ export function TerritoryPanel() {
                 <div className="callout callout--neutral">
                   <Icon name="Lock" size={16} />
                   <span>
-                    <strong>Praça licenciada por outra companhia</strong>
-                    <small>{FACTIONS[owner!.id].short} detém a licença desta praça. Unidades só podem ser abertas em praças licenciadas pela sua companhia.</small>
+                    <strong>País de outro grupo</strong>
+                    <small>{FACTIONS[owner!.id].short} opera aqui. Você não pode comprar esta licença; negocie acordos ou escolha um país neutro.</small>
                   </span>
-                  <button className="button button--tiny button--ghost" onClick={() => setView('companies')} type="button">Ver minhas unidades</button>
+                  <button className="button button--tiny button--ghost" onClick={() => setView('companies')} type="button">Ver meus negócios</button>
                 </div>
                 <div className="callout callout--gold">
                   <Icon name="Handshake" size={16} />
-                  <span><strong>A via institucional</strong><small>Presentes e acordos comerciais melhoram as relações e podem abrir caminho para entrar neste mercado.</small></span>
+                  <span><strong>A via institucional</strong><small>Acordos geram dinheiro e estabilidade, mas não entregam a licença deste país.</small></span>
                   <button className="button button--tiny button--ghost" onClick={() => setView('diplomacy')} type="button">Propor acordo</button>
                 </div>
               </>

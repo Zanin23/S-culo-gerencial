@@ -134,6 +134,7 @@ describe('MANAGEMENT CENTURY engine', () => {
 
   it('validates actions and refuses invalid ones', () => {
     const state = createInitialState(42, 1);
+    state.factions.concordia.stocks.creditos = 30_000_000;
     const tile = state.tiles[state.factions.concordia.capitalId];
     const build = startConstruction(state, 'concordia', tile.id, 'fazenda');
     expect(build.ok).toBe(true);

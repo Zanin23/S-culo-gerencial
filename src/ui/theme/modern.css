@@ -2809,7 +2809,7 @@ thead th {
   --glass: rgba(13, 22, 40, 0.78);
   --glass-strong: rgba(13, 22, 40, 0.9);
   --glass-line: rgba(170, 205, 255, 0.16);
-  --hud-top: 92px;
+  --hud-top: 142px;
   --hud-left: 96px;
 }
 
@@ -3507,7 +3507,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 @media (max-width: 900px) {
-  :root { --hud-top: 132px; --hud-left: 12px; }
+  :root { --hud-top: 188px; --hud-left: 12px; }
   body { overflow: hidden; }
   .game-shell { height: 100dvh; overflow: hidden; }
   .topbar {
@@ -3663,3 +3663,43 @@ input:focus, select:focus, textarea:focus {
 /* KPI da cidade: número claro sobre o card escuro (especificidade da regra antiga) */
 .city-kpis > div strong { color: var(--ink); }
 .city-kpis > div > span, .city-kpis > div small { color: var(--ink-3); }
+
+/* Tempo real + próximo passo + lugares */
+.clock-block{display:flex;align-items:center;gap:12px;padding:7px 10px;border:1px solid var(--border);border-radius:14px;background:rgba(15,23,42,.55)}
+.clock-meta{display:flex;flex-direction:column;line-height:1.15;min-width:118px}
+.clock-meta strong{font-size:14px}
+.speed-controls{display:flex;gap:4px}
+.speed-button{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.06);color:inherit;display:grid;place-items:center;cursor:pointer}
+.speed-button.is-active{background:#10b981;color:#fff;border-color:#10b981}
+.next-step-bar{position:absolute;top:86px;left:var(--hud-left);right:14px;z-index:59;display:flex;align-items:center;gap:14px;padding:7px 14px;border-radius:14px;background:rgba(6,78,59,.82);border:1px solid rgba(52,211,153,.45);box-shadow:var(--shadow-soft);backdrop-filter:blur(14px);font-size:13px;color:#ecfdf5}
+.next-step-bar__loop{font-weight:700;color:#6ee7b7;white-space:nowrap}
+.next-step-bar__step{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.next-step-bar__step span{opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.places-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.place-card{text-align:left;border:1px solid var(--border);border-radius:14px;padding:12px;background:rgba(255,255,255,.05);color:inherit;cursor:pointer}
+.place-card:hover{border-color:#10b981}
+.place-card strong{display:block;margin:4px 0}
+.place-card small{opacity:.8}
+.catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.catalog-card{text-align:left;border:1px solid var(--border);border-radius:14px;padding:12px;background:rgba(255,255,255,.05);color:inherit;cursor:pointer}
+.catalog-card.is-active{border-color:#10b981;box-shadow:0 0 0 1px #10b981}
+.catalog-card.is-locked{opacity:.55}
+.catalog-card strong{display:block;margin:6px 0 2px}
+.catalog-card small{display:block;opacity:.82;line-height:1.35}
+.catalog-card__money{margin-top:8px;font-weight:700;color:#6ee7b7}
+.map-places{position:absolute;left:14px;bottom:54px;z-index:6;display:flex;flex-direction:column;gap:6px;max-width:270px}
+.map-places button{text-align:left;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.82);color:#fff;border-radius:999px;padding:6px 10px;cursor:pointer;font-size:12px}
+.map-places button:hover{background:#047857}
+.improve-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}
+.improve-card{border:1px solid var(--border);border-radius:12px;padding:10px;background:rgba(255,255,255,.04)}
+.improve-card strong{display:flex;gap:6px;align-items:center}
+.improve-card small{display:block;opacity:.82;margin:5px 0}
+@media(max-width:1100px){.next-step-bar__loop{display:none}.clock-meta{min-width:96px}}
+@media(max-width:760px){.next-step-bar__step span{display:none}.map-places{display:none}}
+.seat-search{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid var(--hatch-widget-border,rgba(148,163,184,.35));background:rgba(15,23,42,.55);color:inherit;font:inherit}
+.seat-search::placeholder{color:rgba(203,213,225,.65)}
+
+.res-chip__body strong{white-space:nowrap}.res-chip__net{white-space:nowrap}.clock-block{flex:0 0 auto}
+@media(max-width:900px){.next-step-bar{top:132px;left:10px;right:10px}}
+.topbar{gap:8px}.res-strip{flex:0 0 auto}.res-chip{flex:0 0 auto}.score-chip{flex:0 0 auto}.score-chip .eyebrow{white-space:nowrap}
+@media(max-width:1500px){.brand__world{display:none}.clock-meta{min-width:104px}}

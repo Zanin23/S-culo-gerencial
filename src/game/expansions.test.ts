@@ -70,7 +70,7 @@ describe('expansões das unidades', () => {
     expect(rangeLevel(operation)).toBe(1);
     const after = operationOutput(result.state, operation);
     expect(after.revenue).toBeGreaterThan(before.revenue);
-    expect(after.expansionMult).toBeCloseTo(1 + UNIT_RANGE_STEPS.varejo[0].revenue, 5);
+    expect(after.expansionMult).toBeCloseTo(1 + UNIT_RANGE_STEPS.varejo![0].revenue, 5);
     expect(operationShare(result.state, operation)).toBeCloseTo(shareBefore, 6);
     expect(buildLevel(operation)).toBe(0);
   });

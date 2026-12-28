@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
-import { CITY_BY_ID, COUNTRY_BY_ID } from '../game/atlas';
+import { CITIES, CITY_BY_ID, COUNTRY_BY_ID } from '../game/atlas';
 import { getCityPlan, type CityPlot } from '../game/cityPlan';
 import { FACTIONS, GAME } from '../game/constants';
 import { HQ_DISTRICTS } from '../game/hq';
 import { cityLabel } from '../game/names';
-import { SEAT_CITIES } from '../game/state';
 import { useGameStore } from '../store/gameStore';
 import { fmt } from './format';
 import { Icon } from './Icon';
@@ -18,15 +17,25 @@ export function SeatScreen() {
   const cancelSeat = useGameStore((s) => s.cancelSeat);
   const seatMode = useGameStore((s) => s.seatMode);
   const foundSeat = useGameStore((s) => s.foundSeat);
+  const game = useGameStore((s) => s.game);
+  const [query, setQuery] = useState('');
   const [hover, setHover] = useState<{ plot: CityPlot; x: number; y: number } | null>(null);
 
   const plan = useMemo(() => getCityPlan(draft.cityId, 0), [draft.cityId]);
   const city = CITY_BY_ID[draft.cityId];
   const country = city ? COUNTRY_BY_ID[city.countryId] : null;
-  const seatCities = useMemo(
-    () => SEAT_CITIES.map((id) => CITY_BY_ID[id]).filter(Boolean),
-    [],
-  );
+  const seatCities = useMemo(() => {
+    const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const ownedCountries = seatMode === 'existing' && game
+      ? new Set(Object.values(game.tiles).filter((tile) => tile.owner === game.playerFactionId).map((tile) => tile.id))
+      : null;
+    const pool = CITIES.filter((option) => !ownedCountries || ownedCountries.has(option.countryId));
+    const term = normalize(query.trim());
+    const matches = term
+      ? pool.filter((option) => normalize(`${cityLabel(option.name)} ${option.name} ${COUNTRY_BY_ID[option.countryId]?.name ?? ''}`).includes(term))
+      : pool.filter((option) => option.capital || option.pop >= 3_000_000);
+    return matches.slice().sort((a, b) => b.pop - a.pop).slice(0, 40);
+  }, [game, query, seatMode]);
   const chosen = plan.plots.find((plot) => plot.id === draft.plotId) ?? null;
   const district = chosen ? HQ_DISTRICTS[chosen.district as keyof typeof HQ_DISTRICTS] : null;
 
@@ -53,9 +62,17 @@ export function SeatScreen() {
       <div className="seat-body">
         <aside className="seat-cities">
           <div className="seat-cities__title">
-            <span>Cidades jogáveis</span>
+            <span>{seatMode === 'existing' ? 'Cidades nos seus países' : 'Escolha qualquer cidade do mundo'}</span>
             <Badge tone="neutral">{seatCities.length}</Badge>
           </div>
+          <input
+            aria-label="Buscar cidade ou país"
+            className="seat-search"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar cidade ou país: São Paulo, Brasil…"
+            type="search"
+            value={query}
+          />
           {seatCities.map((option) => {
             const optionCountry = COUNTRY_BY_ID[option.countryId];
             const isActive = option.id === draft.cityId;
@@ -76,7 +93,9 @@ export function SeatScreen() {
             );
           })}
           <p className="seat-cities__hint">
-            Só cidades dos países onde o Grupo Concórdia já opera. A sede instala a matriz no país escolhido e passa a concentrar o comércio dele.
+            {seatMode === 'existing'
+              ? 'A sede só muda para cidades de países onde você já tem licença. Para outro país, compre a licença no mapa primeiro.'
+              : 'O país da cidade escolhida vira seu país inicial e um vizinho vira seu segundo mercado. Portugal e Espanha não vêm junto.'}
           </p>
         </aside>
 
@@ -120,8 +139,7 @@ export function SeatScreen() {
           <div className="seat-panel__section">
             <div className="eyebrow">Terreno real</div>
             <p className="seat-panel__text">
-              Costa, rios e lagoas vêm do recorte geográfico de {cityLabel(city?.name)} (Natural Earth).
-              Ruas locais, quadras e prédios são gerados de forma determinística a partir desse relevo.
+              A cidade de {cityLabel(city?.name)} é gerada a partir dos dados reais do atlas. Fora de Portugal/Espanha, ruas e quadras usam o gerador urbano do jogo.
             </p>
             <div className="seat-facts">
               <span><b>{plan.stats.blocks}</b> quadras</span>
@@ -160,7 +178,7 @@ export function SeatScreen() {
               </div>
             ) : (
               <p className="seat-panel__text seat-panel__text--muted">
-                Nenhum lote escolhido. A sede define o distrito inicial e o bônus econômico permanente da capital.
+                Nenhum lote escolhido. Clique num lote dourado: o bairro muda o bônus inicial da sede.
               </p>
             )}
           </div>
@@ -177,8 +195,8 @@ export function SeatScreen() {
             </button>
             <small>
               {seatMode === 'existing'
-                ? 'A sede muda de cidade e de distrito. A capital passa a ser o país de acolhimento.'
-                : 'O país-sede passa a ser a base de operações do Grupo Concórdia. O restante do cenário segue igual.'}
+                ? 'A sede muda de cidade. Negócios e países que você já tem continuam seus.'
+                : 'Depois de fundar, abra um carrinho ou café: o tempo já começa correndo.'}
             </small>
           </div>
         </aside>

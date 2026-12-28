@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { cityById } from '../game/atlas';
 import {
   HQ_STAGES,
+  IMPROVEMENTS,
+  MAX_IMPROVEMENT,
   MAX_HQ_BUILD,
   MAX_UNIT_BUILD,
   MAX_UNIT_RANGE,
@@ -13,6 +15,9 @@ import { techEffects } from '../game/economy';
 import {
   MAX_UNITS_PER_CITY,
   buildLevel,
+  improvementCost,
+  improvementLevel,
+  paybackMonths,
   nextBuildStep,
   nextRangeStep,
   operationCost,
@@ -22,7 +27,8 @@ import {
   unitExpansionCost,
   type OperationOutput,
 } from '../game/operations';
-import type { Operation } from '../game/types';
+import { cityLabel } from '../game/names';
+import type { GameState, ImprovementKey, Operation } from '../game/types';
 import { useGameStore } from '../store/gameStore';
 import { money } from './format';
 import { Icon } from './Icon';
@@ -31,9 +37,9 @@ import { HqBlueprint, UnitBlueprint } from './UnitBlueprint';
 import { ViewShell } from './ViewShell';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Módulo de construção: a sede e cada filial em uma bancada de projeto.
+// Módulo de construção: a sede e cada negócio em uma bancada de projeto.
 //
-// Toda unidade começa pequena. Duas trilhas de compra independentes evoluem o
+// Toda negócio começa pequena. Duas trilhas de compra independentes evoluem o
 // mesmo endereço: a construção (área, altura e presença de mercado) e o ramo de
 // negócio (novas fontes de receita daquele setor).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -46,6 +52,8 @@ export function BuildPanel() {
   const expandUnitBusiness = useGameStore((s) => s.expandUnitBusiness);
   const upgradeOperation = useGameStore((s) => s.upgradeOperation);
   const closeOperation = useGameStore((s) => s.closeOperation);
+  const improveOperation = useGameStore((s) => s.improveOperation);
+  const viewCity = useGameStore((s) => s.viewCity);
 
   const playerId = game.playerFactionId;
   const player = game.factions[playerId];
@@ -64,15 +72,15 @@ export function BuildPanel() {
 
   return (
     <ViewShell
-      eyebrow="Construção e expansão"
-      title="Sede e filiais"
-      subtitle="Toda unidade começa pequena. Compre expansões de construção para crescer o prédio e expansões de ramo para abrir novas fontes de receita no mesmo endereço."
+      eyebrow="Melhorar o que já vende"
+      title="Melhorias"
+      subtitle="Prédio maior, equipe, marketing e qualidade. Cada melhoria mostra quanto o lucro mensal sobe e em quantos meses se paga."
       icon="Blocks"
       actions={
         <>
-          <Badge tone="gold" icon="Building2">{operations.length} filiai{operations.length === 1 ? 'l' : 's'}</Badge>
+          <Badge tone="gold" icon="Building2">{operations.length} negócio{operations.length === 1 ? '' : 's'}</Badge>
           <button className="button button--tiny" type="button" onClick={() => setView('companies')}>
-            <Icon name="Plus" size={13} /> Abrir filial
+            <Icon name="Plus" size={13} /> Abrir negócio
           </button>
         </>
       }
@@ -82,25 +90,25 @@ export function BuildPanel() {
           <span className="summary-card__label"><Icon name="Landmark" size={14} /> Sede</span>
           <strong>{stage.name}</strong>
           <span className="summary-card__delta">{stage.floors} pisos · estágio {seatLevel + 1} de {HQ_STAGES.length}</span>
-          <small>{seat ? `${seat.cityName} · ${seat.district}` : 'Sede ainda não fundada'}</small>
+          <small>{seat ? `${cityLabel(seat.cityName)} · ${seat.district}` : 'Sede ainda não fundada'}</small>
         </div>
         <div className="summary-card">
-          <span className="summary-card__label"><Icon name="Store" size={14} /> Módulos instalados</span>
+          <span className="summary-card__label"><Icon name="Store" size={14} /> Tamanho total</span>
           <strong>{modules}</strong>
-          <span className="summary-card__delta">{operations.length} endereço{operations.length === 1 ? '' : 's'} de operação</span>
-          <small>Até {MAX_UNITS_PER_CITY} módulos por unidade.</small>
+          <span className="summary-card__delta">{operations.length} cidade{operations.length === 1 ? '' : 's'}</span>
+          <small>Cada negócio pode crescer até tamanho {MAX_UNITS_PER_CITY}.</small>
         </div>
         <div className="summary-card">
-          <span className="summary-card__label"><Icon name="Blocks" size={14} /> Expansões de construção</span>
+          <span className="summary-card__label"><Icon name="Blocks" size={14} /> Prédio maior</span>
           <strong>{builds} <small>/ {operations.length ? maxBuilds : 0}</small></strong>
           <ProgressBar value={builds} max={maxBuilds} tone="teal" thin />
-          <small>Área construída, presença de mercado e manutenção.</small>
+          <small>Mais espaço e mais clientes.</small>
         </div>
         <div className="summary-card">
-          <span className="summary-card__label"><Icon name="Layers" size={14} /> Linhas de negócio</span>
+          <span className="summary-card__label"><Icon name="Layers" size={14} /> Novidades</span>
           <strong>{ranges} <small>/ {operations.length ? maxRanges : 0}</small></strong>
           <ProgressBar value={ranges} max={maxRanges} tone="gold" thin />
-          <small>Receita nova dentro do mesmo ramo.</small>
+          <small>Novos produtos e serviços no mesmo negócio.</small>
         </div>
       </div>
 
@@ -109,7 +117,7 @@ export function BuildPanel() {
           <div className="build-hq__art">
             <HqBlueprint stage={seatLevel} />
             <div className="build-hq__art-caption">
-              <span className="eyebrow">Sede · {seat.cityName}</span>
+              <span className="eyebrow">Sede · {cityLabel(seat.cityName)}</span>
               <strong>{stage.name}</strong>
               <small>{stage.description}</small>
             </div>
@@ -124,11 +132,11 @@ export function BuildPanel() {
             <div className="build-hq__effects">
               <span>
                 <Icon name="Coins" size={13} />
-                {stage.commerce > 0 ? `+${Math.round(stage.commerce * 100)}% de receita nas unidades da cidade` : 'Sem bônus de comércio ainda'}
+                {stage.commerce > 0 ? `+${Math.round(stage.commerce * 100)}% de receita nos negócios da cidade da sede` : 'Sem bônus de comércio ainda'}
               </span>
               <span>
                 <Icon name="Scale" size={13} />
-                {HQ_STAGES.slice(0, seatLevel + 1).reduce((sum, item) => sum + item.admin, 0)} vagas administrativas extras
+                {HQ_STAGES.slice(0, seatLevel + 1).reduce((sum, item) => sum + item.admin, 0)} países a mais que sua equipe consegue cuidar
               </span>
               <span>
                 <Icon name="Map" size={13} />
@@ -158,7 +166,7 @@ export function BuildPanel() {
                 <div className="build-next__head">
                   <span className="build-next__icon"><Icon name="Hammer" size={16} /></span>
                   <div>
-                    <div className="eyebrow">Próxima expansão</div>
+                    <div className="eyebrow">Próximo tamanho da sede</div>
                     <strong>{nextStage.name}</strong>
                   </div>
                   <span className="build-next__cost">{money(nextStage.cost)}</span>
@@ -190,10 +198,10 @@ export function BuildPanel() {
 
       <div className="build-units-head">
         <SectionHeader
-          eyebrow="Filial por filial"
-          title="Unidades de negócio"
+          eyebrow="Negócio por negócio"
+          title="Melhorar cada negócio"
           icon="Store"
-          action={<button className="text-button" type="button" onClick={() => setView('companies')}>Portfólio financeiro <Icon name="ChevronRight" size={13} /></button>}
+          action={<button className="text-button" type="button" onClick={() => setView('companies')}>Ver negócios <Icon name="ChevronRight" size={13} /></button>}
         />
       </div>
 
@@ -203,22 +211,26 @@ export function BuildPanel() {
             <UnitBuildCard
               key={operation.id}
               operation={operation}
+              game={game}
+              operationsMult={tech.operationsMult}
               output={operationOutput(game, operation, tech.operationsMult)}
               cash={player.stocks.creditos}
               onBuild={() => expandUnitBuild(operation.id)}
               onRange={() => expandUnitBusiness(operation.id)}
               onModule={() => upgradeOperation(operation.id)}
               onSell={() => closeOperation(operation.id)}
+              onImprove={(key) => improveOperation(operation.id, key)}
+              onViewCity={() => viewCity(operation.cityId, operation.id)}
             />
           ))}
         </div>
       ) : (
         <section className="view-card build-empty">
           <Icon name="Blocks" size={26} />
-          <h3>Nenhuma filial para construir</h3>
-          <p>Abra a primeira unidade em uma cidade licenciada. Ela nasce como um ponto compacto e evolui nos dois eixos desta bancada.</p>
+          <h3>Nenhum negócio ainda</h3>
+          <p>Abra um carrinho ou café primeiro. Depois volte aqui para melhorar.</p>
           <button className="button button--primary" type="button" onClick={() => setView('companies')}>
-            <Icon name="Plus" size={14} /> Abrir unidade
+            <Icon name="Plus" size={14} /> Abrir negócio
           </button>
         </section>
       )}
@@ -227,6 +239,8 @@ export function BuildPanel() {
 }
 
 function UnitBuildCard({
+  game,
+  operationsMult,
   operation,
   output,
   cash,
@@ -234,7 +248,11 @@ function UnitBuildCard({
   onRange,
   onModule,
   onSell,
+  onImprove,
+  onViewCity,
 }: {
+  game: GameState;
+  operationsMult: number;
   operation: Operation;
   output: OperationOutput;
   cash: number;
@@ -242,6 +260,8 @@ function UnitBuildCard({
   onRange: () => void;
   onModule: () => void;
   onSell: () => void;
+  onImprove: (key: ImprovementKey) => void;
+  onViewCity: () => void;
 }) {
   const city = cityById(operation.cityId);
   const sector = SECTORS[operation.sector];
@@ -253,7 +273,9 @@ function UnitBuildCard({
   const rangeCost = city ? unitExpansionCost(city, operation.sector, 'range', range) : null;
   const moduleCost = city ? operationCost(city, operation.sector, operation.units + 1) : null;
   const buildSteps = UNIT_BUILD_STEPS;
-  const rangeSteps = UNIT_RANGE_STEPS[operation.sector];
+  const rangeSteps = UNIT_RANGE_STEPS[operation.sector] ?? [];
+  const deltaFor = (patch: Partial<Operation>) => operationOutput(game, { ...operation, ...patch }, operationsMult).net - output.net;
+  const paybackText = (cost: number | null, delta: number) => cost && delta > 0 ? `${money(delta, true)}/mês · se paga em ${(paybackMonths(cost, delta) ?? 0).toFixed(1).replace('.', ',')} meses` : 'sem ganho imediato';
 
   return (
     <article className="unit-build" style={{ '--unit': sector.color } as React.CSSProperties}>
@@ -262,12 +284,12 @@ function UnitBuildCard({
         <div className="unit-build__identity">
           <div className="eyebrow">{sector.name}</div>
           <h3>{city?.name ?? operation.cityId}</h3>
-          <span>{operation.units} módulo{operation.units > 1 ? 's' : ''} · {build + 1}º estágio de construção</span>
+          <span>tamanho {operation.units} · prédio nível {build}</span>
         </div>
         <span className="unit-build__net">
-          <small>resultado</small>
+          <small>lucro</small>
           <strong className={cx(output.net >= 0 ? 'tone-teal' : 'tone-red')}>{money(output.net, true)}</strong>
-          <span>/ciclo</span>
+          <span>/mês</span>
         </span>
       </header>
 
@@ -278,12 +300,12 @@ function UnitBuildCard({
       <div className="unit-build__stats">
         <div><span>Receita</span><strong>{money(output.revenue)}</strong></div>
         <div><span>Custo</span><strong className="tone-red">−{money(output.upkeep + output.supply + output.operating)}</strong></div>
-        <div><span>Participação</span><strong>{Math.round(output.share * 100)}%</strong></div>
-        <div><span>Multiplicador</span><strong>×{output.expansionMult.toFixed(2)}</strong></div>
+        <div><span>Fatia do mercado</span><strong>{Math.round(output.share * 100)}%</strong></div>
+        <div><span>Melhorias</span><strong>×{output.expansionMult.toFixed(2)} receita</strong></div>
       </div>
 
       <ExpansionTrack
-        title="Construção"
+        title="Prédio maior"
         icon="Hammer"
         tone="teal"
         steps={buildSteps.map((step) => ({ name: step.name, description: step.description }))}
@@ -291,12 +313,12 @@ function UnitBuildCard({
         next={nextBuild}
         cost={buildCost?.creditos ?? null}
         cash={cash}
-        effect={nextBuild ? `+${Math.round(nextBuild.revenue * 100)}% de receita · +${Math.round((nextBuild.presence ?? 0) * 100)}% de presença` : null}
+        effect={nextBuild ? paybackText(buildCost?.creditos ?? null, deltaFor({ build: build + 1 })) : null}
         onBuy={onBuild}
       />
 
       <ExpansionTrack
-        title="Ramo de negócio"
+        title="Novidades do negócio"
         icon="Layers"
         tone="gold"
         steps={rangeSteps.map((step) => ({ name: step.name, description: step.description }))}
@@ -304,9 +326,27 @@ function UnitBuildCard({
         next={nextRange}
         cost={rangeCost?.creditos ?? null}
         cash={cash}
-        effect={nextRange ? `+${Math.round(nextRange.revenue * 100)}% de receita${nextRange.supply ? ` · +${Math.round(nextRange.supply * 100)}% de insumos` : ''}` : null}
+        effect={nextRange ? paybackText(rangeCost?.creditos ?? null, deltaFor({ range: range + 1 })) : null}
         onBuy={onRange}
       />
+
+      <div className="improve-grid">
+        {IMPROVEMENTS.map((def) => {
+          const level = improvementLevel(operation, def.key);
+          const cost = city ? improvementCost(city, operation.sector, def.key, level).creditos : null;
+          const delta = level < MAX_IMPROVEMENT ? deltaFor({ [def.key]: level + 1 } as Partial<Operation>) : 0;
+          return (
+            <div className="improve-card" key={def.key}>
+              <strong><Icon name={def.icon} size={15} /> {def.name} · {level}/{MAX_IMPROVEMENT}</strong>
+              <small>{def.description}</small>
+              {level >= MAX_IMPROVEMENT ? <small>Máximo atingido.</small> : <small>{paybackText(cost, delta)}</small>}
+              <button className="button button--tiny" type="button" disabled={level >= MAX_IMPROVEMENT || !cost || cash < cost} onClick={() => onImprove(def.key)}>
+                {level >= MAX_IMPROVEMENT ? 'Máximo' : cost && cash < cost ? `Faltam ${money(cost - cash)}` : `Melhorar · ${cost ? money(cost) : '—'}`}
+              </button>
+            </div>
+          );
+        })}
+      </div>
 
       <footer className="unit-build__foot">
         <button
@@ -314,13 +354,14 @@ function UnitBuildCard({
           type="button"
           disabled={operation.units >= MAX_UNITS_PER_CITY || !moduleCost || cash < moduleCost.creditos}
           onClick={onModule}
-          title={moduleCost ? `Instalar outro módulo por ${money(moduleCost.creditos)}` : undefined}
+          title={moduleCost ? `Ampliar tamanho por ${money(moduleCost.creditos)}` : undefined}
         >
           <Icon name="Plus" size={12} />
-          {operation.units >= MAX_UNITS_PER_CITY ? 'Máximo de módulos' : `Novo módulo · ${moduleCost ? money(moduleCost.creditos) : '—'}`}
+          {operation.units >= MAX_UNITS_PER_CITY ? 'Tamanho máximo' : `Ampliar tamanho · ${moduleCost ? money(moduleCost.creditos) : '—'}`}
         </button>
+        <button className="button button--tiny" type="button" onClick={onViewCity}><Icon name="MapPin" size={12} /> Ver na cidade</button>
         <button className="button button--tiny button--ghost" type="button" onClick={onSell}>
-          <Icon name="X" size={12} /> Vender unidade
+          <Icon name="X" size={12} /> Vender negócio
         </button>
       </footer>
     </article>

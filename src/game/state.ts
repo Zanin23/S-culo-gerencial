@@ -8,7 +8,7 @@ import {
 } from './constants';
 import { CITY_BY_ID, COUNTRY_BY_ID, cityById } from './atlas';
 import { EMPTY_RELATION, RELATION_SEED, relationKey } from './diplomacy';
-import { createTiles, START_SEATS } from './map';
+import { createTiles, neighborsOf, START_SEATS } from './map';
 import { Rng } from './rng';
 import { AI_START_CASH, LEGACY_MONEY_SCALE } from './money';
 import { scoreOf } from './progress';
@@ -24,9 +24,9 @@ import type {
 } from './types';
 
 
-export const SAVE_KEY = 'management-century.save.v6';
+export const SAVE_KEY = 'management-century.save.v7';
 /** Chaves de versões anteriores do jogo: lidas uma vez e migradas. */
-export const LEGACY_SAVE_KEYS = ['management-century.save.v5', 'management-century.save.v4', 'management-century.save.v3', 'management-century.save.v2', 'tessera.save.v2'];
+export const LEGACY_SAVE_KEYS = ['management-century.save.v6', 'management-century.save.v5', 'management-century.save.v4', 'management-century.save.v3', 'management-century.save.v2', 'tessera.save.v2'];
 export const SAVE_VERSION = GAME.saveVersion;
 
 const AI_START: Stocks = {
@@ -128,6 +128,7 @@ export function createInitialState(seed = Date.now() % 1000000, now = Date.now()
     seed,
     rngState: rng.state,
     cycle: 1,
+    day: 0,
     phase: 'playing',
     playerFactionId: 'concordia',
     createdAt: now,
@@ -146,7 +147,7 @@ export function createInitialState(seed = Date.now() % 1000000, now = Date.now()
     victoryCycle: null,
     operations: [],
     tutorial: { seenIntro: false, step: 0, done: false },
-    settings: { showDigest: true },
+    settings: { showDigest: false },
     city: null,
     nextId: 1,
   };
@@ -154,6 +155,24 @@ export function createInitialState(seed = Date.now() % 1000000, now = Date.now()
   if (seat) {
     const city = cityById(seat.cityId);
     if (city) {
+      const host = state.tiles[city.countryId];
+      if (host && host.owner !== 'concordia') {
+        // Fundação mundial: trocar a base inicial pelo país escolhido, sem
+        // ganhar países de graça. O vizinho neutro mais simples vira o
+        // segundo mercado, como Portugal+Espanha no começo padrão.
+        for (const tile of Object.values(state.tiles)) {
+          if (tile.owner === 'concordia') { tile.owner = null; tile.isCapital = false; }
+        }
+        host.owner = 'concordia';
+        host.buildings = { fazenda:1, extratora:0, usina:0, industria:0, entreposto:1, administrativo:2, pesquisa:0, defesa:1, logistica:1 };
+        const second = neighborsOf(host, state.tiles)
+          .filter((tile) => tile.owner === null)
+          .sort((a, b) => a.strategic - b.strategic || a.pop - b.pop)[0];
+        if (second) {
+          second.owner = 'concordia';
+          second.buildings = { fazenda:2, extratora:0, usina:0, industria:0, entreposto:0, administrativo:1, pesquisa:0, defesa:1, logistica:1 };
+        }
+      }
       state.city = {
         build: 0,
         cityId: city.id,
@@ -165,14 +184,10 @@ export function createInitialState(seed = Date.now() % 1000000, now = Date.now()
         lon: city.lon,
         foundedCycle: 1,
       };
-      const host = state.tiles[city.countryId];
-      if (host && !host.isCapital) {
-        // A capital passa a ser o país que hospeda a sede escolhida.
-        const previous = state.tiles[state.factions.concordia.capitalId];
-        if (previous) previous.isCapital = false;
+      if (host) {
+        for (const tile of Object.values(state.tiles)) tile.isCapital = tile.id === host.id && tile.owner === 'concordia' ? true : tile.isCapital && tile.owner !== 'concordia';
         host.isCapital = true;
         state.factions.concordia.capitalId = host.id;
-        if (host.owner === null) host.owner = 'concordia';
       }
     }
   }
@@ -180,8 +195,8 @@ export function createInitialState(seed = Date.now() % 1000000, now = Date.now()
   state.history.push(snapshot(state));
   const seatLabel = state.city ? `${state.city.cityName} (${COUNTRY_BY_ID[state.city.countryId]?.name ?? state.city.countryId})` : 'Lisboa';
   logEntry(state, 'sistema', `A diretoria de Concórdia assume a sede em ${seatLabel}.`);
-  logEntry(state, 'sistema', 'Quatro companhias disputam o mercado global. O primeiro ciclo começa.');
-  logEntry(state, 'economia', 'Ciclo 1: o caixa inicial financia as primeiras decisões.');
+  logEntry(state, 'sistema', 'Quatro grupos disputam o mercado global. O tempo já está correndo.');
+  logEntry(state, 'economia', 'Abra seu primeiro negócio pequeno e veja o caixa subir todo dia.');
   return state;
 }
 
@@ -204,12 +219,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *  and coherent; anything else is rejected rather than silently repaired. */
 /**
  * Atualiza saves antigos para o formato atual. A v4 transforma a economia em
- * caixa único (o dinheiro paga insumos), troca filiais por unidades de negócio
+ * caixa único (o dinheiro paga insumos), troca filiais por negócios de negócio
  * e aposenta os recursos de Estado. A v5 adiciona as expansões de construção,
- * de ramo de negócio e da sede: as unidades antigas passam a valer como o
+ * de ramo de negócio e da sede: as negócios antigas passam a valer como o
  * degrau inicial. A v6 reescala a economia para reais de mercado: caixa, custos
  * contratados, preços e histórico são multiplicados por `LEGACY_MONEY_SCALE`.
- * Nenhuma praça, obra ou tecnologia se perde.
+ * Nenhuma país, obra ou tecnologia se perde.
  */
 export function migrateSave(input: unknown): unknown {
   if (!isRecord(input)) return input;
@@ -217,6 +232,8 @@ export function migrateSave(input: unknown): unknown {
   if (version >= SAVE_VERSION) return input;
   const next = JSON.parse(JSON.stringify(input)) as Record<string, unknown>;
   next.version = SAVE_VERSION;
+  if (typeof next.day !== 'number') next.day = 0;
+  if (isRecord(next.settings)) next.settings.showDigest = false;
   if (!Array.isArray(next.operations)) next.operations = [];
   next.operations = (next.operations as unknown[]).filter(isRecord).map((op) => {
     const units = typeof op.units === 'number' ? op.units : typeof op.level === 'number' ? op.level : 1;
@@ -229,6 +246,9 @@ export function migrateSave(input: unknown): unknown {
       units: Math.max(1, Math.min(3, Math.round(units))),
       build: Math.max(0, Math.min(3, Math.round(build))),
       range: Math.max(0, Math.min(3, Math.round(range))),
+      team: Math.max(0, Math.min(3, Math.round(typeof op.team === 'number' ? op.team : 0))),
+      marketing: Math.max(0, Math.min(3, Math.round(typeof op.marketing === 'number' ? op.marketing : 0))),
+      quality: Math.max(0, Math.min(3, Math.round(typeof op.quality === 'number' ? op.quality : 0))),
       level: undefined,
     };
   });
@@ -349,10 +369,10 @@ export function validateState(input: unknown): LoadResult {
     return { state: null, error: 'Versão de save incompatível com esta build.' };
   }
   if (typeof raw.cycle !== 'number' || raw.cycle < 1 || !Number.isFinite(raw.cycle)) {
-    return { state: null, error: 'O ciclo registrado é inválido.' };
+    return { state: null, error: 'A data registrada é inválida.' };
   }
   if (!isRecord(raw.factions) || !isRecord(raw.tiles)) {
-    return { state: null, error: 'Companhias ou praças ausentes.' };
+    return { state: null, error: 'Grupos ou países ausentes.' };
   }
   const playerId = raw.playerFactionId;
   if (typeof playerId !== 'string' || !(playerId in raw.factions)) {
@@ -375,7 +395,7 @@ export function validateState(input: unknown): LoadResult {
   const owned = Object.values(tiles).filter((t) => t.owner);
   for (const tile of owned) {
     if (typeof tile.owner !== 'string' || !(tile.owner in raw.factions)) {
-      return { state: null, error: 'Há praças com proprietário desconhecido.' };
+      return { state: null, error: 'Há países com dono desconhecido.' };
     }
   }
   if (!isRecord(raw.diplomacy) || !isRecord(raw.market) || !Array.isArray(raw.projects)) {
@@ -397,7 +417,8 @@ export function validateState(input: unknown): LoadResult {
   if (!Array.isArray(state.usedEvents)) state.usedEvents = [];
   if (!Array.isArray(state.modifiers)) state.modifiers = [];
   if (!Array.isArray(state.offers)) state.offers = [];
-  if (!state.settings) state.settings = { showDigest: true };
+  if (!state.settings) state.settings = { showDigest: false };
+  if (typeof state.day !== 'number') state.day = 0;
   return { state, error: null };
 }
 

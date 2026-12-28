@@ -4,6 +4,8 @@ import {
   GAME,
   HQ_STAGES,
   MAX_HQ_BUILD,
+  IMPROVEMENTS,
+  MAX_IMPROVEMENT,
   MAX_UNIT_BUILD,
   MAX_UNIT_RANGE,
   RESOURCES,
@@ -32,6 +34,8 @@ import { getRelation, offerLabel, proposeCost, relationKey, relationRequirement 
 import { COUNTRY_BY_ID, cityById } from './atlas';
 import {
   buildLevel,
+  improvementCost,
+  improvementLevel,
   canOpenOperation,
   canOpenSector,
   MAX_UNITS_PER_CITY,
@@ -54,6 +58,7 @@ import type {
   Project,
   ResourceKey,
   SectorKey,
+  ImprovementKey,
   CityDistrict,
   TechId,
   Tile,
@@ -134,10 +139,10 @@ export function startConstruction(
     requirePlaying(next);
     const faction = factionOf(next, factionId);
     const tile = next.tiles[tileIdValue];
-    if (!tile) fail('Praça não encontrada.');
-    if (tile.owner !== factionId) fail('Você só pode construir em praças onde a companhia opera.');
+    if (!tile) fail('País não encontrado.');
+    if (tile.owner !== factionId) fail('Você só pode construir em países onde já tem licença.');
     const current = tile.buildings[building] ?? 0;
-    if (current >= 3) fail(`${BUILDINGS[building].name} já está no nível máximo nesta praça.`);
+    if (current >= 3) fail(`${BUILDINGS[building].name} já está no nível máximo neste país.`);
     const targetLevel = current + 1;
     const techRequired = BUILDINGS[building].techUnlock?.[targetLevel];
     if (techRequired && !faction.techs.includes(techRequired)) {
@@ -148,7 +153,7 @@ export function startConstruction(
       fail(`Sem espaço construível (${usedSlots(tile)}/${slots}). Melhore a Logística ou pesquise Malha Integrada.`);
     }
     if (activeProjects(next, factionId).some((p) => p.tileId === tile.id && p.building === building)) {
-      fail('Já há uma obra desta estrutura em andamento nesta praça.');
+      fail('Já há uma obra desta melhoria em andamento neste país.');
     }
     requireProjectSlot(next, factionId);
     const cost = buildingCost(building, targetLevel);
@@ -172,10 +177,10 @@ export function startConstruction(
     logEntry(
       next,
       'construcao',
-      `${FACTIONS[factionId].short}: obra iniciada — ${def.name} nível ${targetLevel} em ${tile.name} (${cycles} ciclos).`,
+      `${FACTIONS[factionId].short}: obra iniciada — ${def.name} nível ${targetLevel} em ${tile.name} (${cycles} meses).`,
       factionId,
     );
-    return `Obra iniciada: ${def.name} nível ${targetLevel} em ${tile.name}. Conclusão no ciclo ${project.completesCycle}.`;
+    return `Obra iniciada: ${def.name} nível ${targetLevel} em ${tile.name}. Pronta em ${cycles} ${cycles === 1 ? 'mês' : 'meses'}.`;
   });
 }
 
@@ -215,26 +220,35 @@ export function startResearch(state: GameState, factionId: FactionId, techId: Te
       completesCycle: next.cycle + cycles,
     };
     next.projects.push(project);
-    logEntry(next, 'pesquisa', `${FACTIONS[factionId].short}: pesquisa de ${def.name} iniciada (${cycles} ciclos).`, factionId);
-    return `Pesquisa iniciada: ${def.name}. Conclusão no ciclo ${project.completesCycle}.`;
+    logEntry(next, 'pesquisa', `${FACTIONS[factionId].short}: pesquisa de ${def.name} iniciada (${cycles} meses).`, factionId);
+    return `Pesquisa iniciada: ${def.name}. Pronta em ${cycles} meses.`;
   });
 }
 
 // ── Expansion ───────────────────────────────────────────────────────────────
 
+export function isAdjacentToFaction(state: GameState, factionId: FactionId, tile: Tile): boolean {
+  return neighborsOf(tile, state.tiles).some((t) => t.owner === factionId);
+}
+
+export function expansionMonths(state: GameState, factionId: FactionId, tile: Tile): number {
+  return isAdjacentToFaction(state, factionId, tile) ? 1 : 2;
+}
+
 export function expansionCost(state: GameState, factionId: FactionId, tile: Tile) {
   const tech = techEffects(state.factions[factionId]);
   const owned = tilesOfFaction(state.tiles, factionId).length;
-  const scale = 1 + 0.12 * owned;
-  // Licença de praça: taxa regulatória, garantias e estrutura local de entrada.
+  const distancePremium = isAdjacentToFaction(state, factionId, tile) ? 1 : 1.65;
+  const scale = (1 + 0.12 * owned) * distancePremium;
+  // Licença de país: taxa regulatória, garantias e estrutura local de entrada.
   const credits = Math.max(
-    900_000,
-    Math.round((1_600_000 + tile.strategic * 1_400_000) * scale * (1 + tech.expansionCostMult)),
+    650_000,
+    Math.round((700_000 + tile.strategic * 450_000) * scale * (1 + tech.expansionCostMult)),
   );
-  const materias = Math.round((12 + tile.strategic * 3) * (1 + 0.05 * owned));
+  const materias = Math.round((6 + tile.strategic * 2) * (1 + 0.05 * owned));
   const influencia = Math.max(
     3,
-    Math.round((6 + tile.strategic * 3 + owned * 2) * (1 + tech.expansionInfluenceMult)),
+    Math.round((3 + tile.strategic * 2 + owned) * (1 + tech.expansionInfluenceMult)),
   );
   // Licença paga em caixa: matérias-primas e relações entram convertidas.
   const total = credits + materias * RESOURCE_VALUE.materias + influencia * RESOURCE_VALUE.influencia;
@@ -251,30 +265,45 @@ export function requiredDevelopment(tile: Tile): number {
   return 14 + tile.strategic * 4;
 }
 
+export interface CountryAccess {
+  status: 'own' | 'rival' | 'available' | 'blocked';
+  adjacent: boolean;
+  cost: number;
+  months: number;
+  reason: string;
+}
+
+export function countryAccess(state: GameState, factionId: FactionId, tile: Tile): CountryAccess {
+  const adjacent = isAdjacentToFaction(state, factionId, tile);
+  const cost = expansionCost(state, factionId, tile).creditos;
+  const months = expansionMonths(state, factionId, tile);
+  if (tile.owner === factionId) return { status:'own', adjacent, cost:0, months:0, reason:'Você já tem licença aqui. Abra negócios nas cidades deste país.' };
+  if (tile.owner) return { status:'rival', adjacent, cost, months, reason:`${FACTIONS[tile.owner].name} já opera aqui. Você pode negociar acordos, mas não comprar a licença.` };
+  if (state.projects.some((p) => p.tileId === tile.id && p.kind === 'expansao')) {
+    return { status:'blocked', adjacent, cost, months, reason:'A licença deste país já está em preparação.' };
+  }
+  const reserved = tilesOfFaction(state.tiles, factionId).length + activeProjects(state, factionId).filter((p) => p.kind === 'expansao').length;
+  const capacity = adminCapacityOfState(state, factionId);
+  if (reserved >= capacity) {
+    return { status:'blocked', adjacent, cost, months, reason:`Sua equipe só consegue cuidar de ${capacity} países agora. Construa Escritório Central num país seu para liberar mais.` };
+  }
+  if (activeProjects(state, factionId).length >= projectSlotsOf(state.factions[factionId])) {
+    return { status:'blocked', adjacent, cost, months, reason:'Você já tem obras/licenças demais em andamento. Espere uma terminar.' };
+  }
+  if (state.factions[factionId].stocks.creditos < cost) {
+    return { status:'blocked', adjacent, cost, months, reason:`Faltam ${reaisShort(cost - state.factions[factionId].stocks.creditos)} para a licença.` };
+  }
+  return { status:'available', adjacent, cost, months, reason: adjacent ? 'País vizinho: licença mais barata e rápida.' : 'País distante: pode entrar direto, pagando licença mais cara e esperando 2 meses.' };
+}
+
 export function startExpansion(state: GameState, factionId: FactionId, targetId: string): CommandResult {
   return withState(state, (next) => {
     requirePlaying(next);
     const faction = factionOf(next, factionId);
     const target = next.tiles[targetId];
-    if (!target) fail('Praça não encontrada.');
-    if (target.owner !== null) fail('Esta praça já tem uma companhia operando. Negocie ou escolha outra rota.');
-    if (!expansionAnchor(next, factionId, target)) fail('A expansão precisa de uma praça sua ao lado.');
-    const owned = tilesOfFaction(next.tiles, factionId);
-    const reserved = owned.length + activeProjects(next, factionId).filter((p) => p.kind === 'expansao').length;
-    const capacity = adminCapacityOfState(next, factionId);
-    if (reserved >= capacity) {
-      fail(`Capacidade administrativa esgotada (${reserved}/${capacity}). Construa Centros Administrativos ou pesquise Administração Civil.`);
-    }
-    if (next.projects.some((p) => p.tileId === target.id && p.kind === 'expansao')) {
-      fail('Já existe uma licença em preparação para esta praça.');
-    }
-    const anchor = expansionAnchor(next, factionId, target)!;
-    const dev = developmentOf(anchor);
-    const required = requiredDevelopment(target);
-    if (dev < required) {
-      fail(`${anchor.name} tem desenvolvimento ${dev}; esta rota exige ${required}. Desenvolva a base de partida.`);
-    }
-    requireProjectSlot(next, factionId);
+    if (!target) fail('País não encontrado.');
+    const access = countryAccess(next, factionId, target);
+    if (access.status !== 'available') fail(access.reason);
     const cost = expansionCost(next, factionId, target);
     requireAfford(next, factionId, cost);
     payCost(faction.stocks, cost);
@@ -286,11 +315,11 @@ export function startExpansion(state: GameState, factionId: FactionId, targetId:
       label: `Licença para ${target.name}`,
       cost,
       startedCycle: next.cycle,
-      completesCycle: next.cycle + 2,
+      completesCycle: next.cycle + access.months,
     };
     next.projects.push(project);
-    logEntry(next, 'expansao', `${FACTIONS[factionId].short}: licença protocolada para operar em ${target.name}.`, factionId);
-    return `Licença protocolada para ${target.name}. A entrada no mercado é efetivada no ciclo ${project.completesCycle}.`;
+    logEntry(next, 'expansao', `${FACTIONS[factionId].short}: licença pedida para operar em ${target.name}.`, factionId);
+    return `Licença pedida para ${target.name}. Você poderá abrir negócios lá em ${access.months} ${access.months === 1 ? 'mês' : 'meses'}.`;
   });
 }
 
@@ -304,7 +333,7 @@ export function sendGift(state: GameState, factionId: FactionId, targetId: Facti
     const faction = factionOf(next, factionId);
     factionOf(next, targetId);
     if (targetId === factionId) fail('Escolha outra potência.');
-    if (faction.lastGiftCycle === next.cycle) fail('Você já enviou um presente neste ciclo.');
+    if (faction.lastGiftCycle === next.cycle) fail('Você já enviou um presente neste mês.');
     const key = relationKey(factionId, targetId);
     const relation = getRelation(next, factionId, targetId);
     requireAfford(next, factionId, GIFT_COST);
@@ -422,7 +451,7 @@ export function openOperation(
   return withState(state, (next) => {
     requirePlaying(next);
     const faction = factionOf(next, factionId);
-    if (!SECTOR_ORDER.includes(sector)) fail('Linha de negócio desconhecida.');
+    if (!SECTOR_ORDER.includes(sector)) fail('Tipo de negócio desconhecido.');
     const city = cityById(cityId);
     if (!city) fail('Cidade desconhecida no atlas.');
     const blocked = canOpenOperation(next, factionId, cityId);
@@ -448,7 +477,7 @@ export function openOperation(
       `${FACTIONS[factionId].short} abriu ${SECTORS[sector].name} em ${city.name} (${COUNTRY_BY_ID[city.countryId]?.name ?? city.countryId}).`,
       factionId,
     );
-    return `${SECTORS[sector].name} aberta em ${city.name}.`;
+    return `${SECTORS[sector].name} aberto em ${city.name}. Já está vendendo.`;
   });
 }
 
@@ -459,15 +488,15 @@ export function expandOperation(state: GameState, factionId: FactionId, operatio
     const operation = next.operations.find((op) => op.id === operationId);
     if (!operation) fail('Operação não encontrada.');
     if (operation.factionId !== factionId) fail('Esta operação pertence a outra companhia.');
-    if (operation.units >= MAX_UNITS_PER_CITY) fail('Esta unidade já está no tamanho máximo.');
+    if (operation.units >= MAX_UNITS_PER_CITY) fail('Esta negócio já está no tamanho máximo.');
     const city = cityById(operation.cityId);
     if (!city) fail('Cidade da operação não existe mais no atlas.');
     const cost = operationCost(city, operation.sector, operation.units + 1);
     requireAfford(next, factionId, cost);
     payCost(faction.stocks, cost);
     operation.units += 1;
-    logEntry(next, 'operacoes', `${FACTIONS[factionId].short}: ${SECTORS[operation.sector].short} em ${city.name} agora opera com ${operation.units} unidades.`, factionId);
-    return `${city.name}: ${SECTORS[operation.sector].short} com ${operation.units} unidades.`;
+    logEntry(next, 'operacoes', `${FACTIONS[factionId].short}: ${SECTORS[operation.sector].short} em ${city.name} agora tem tamanho ${operation.units}.`, factionId);
+    return `${city.name}: ${SECTORS[operation.sector].short} ampliado para tamanho ${operation.units}.`;
   });
 }
 
@@ -477,7 +506,7 @@ export function closeOperation(state: GameState, factionId: FactionId, operation
     factionOf(next, factionId);
     const operation = next.operations.find((op) => op.id === operationId);
     if (!operation) fail('Unidade não encontrada.');
-    if (operation.factionId !== factionId) fail('Esta unidade pertence a outra companhia.');
+    if (operation.factionId !== factionId) fail('Esta negócio pertence a outra companhia.');
     const city = cityById(operation.cityId);
     next.operations = next.operations.filter((op) => op.id !== operationId);
     logEntry(next, 'operacoes', `${FACTIONS[factionId].short} vendeu a operação de ${city?.name ?? 'uma cidade'}.`, factionId);
@@ -485,12 +514,12 @@ export function closeOperation(state: GameState, factionId: FactionId, operation
   });
 }
 
-// ── Expansões da unidade (construção e ramo) ────────────────────────────────
+// ── Expansões da negócio (construção e ramo) ────────────────────────────────
 
 function ownedOperation(next: GameState, factionId: FactionId, operationId: string): Operation {
   const operation = next.operations.find((op) => op.id === operationId);
   if (!operation) fail('Unidade não encontrada.');
-  if (operation.factionId !== factionId) fail('Esta unidade pertence a outra companhia.');
+  if (operation.factionId !== factionId) fail('Esta negócio pertence a outra companhia.');
   return operation;
 }
 
@@ -499,7 +528,7 @@ export function expandUnitBuild(state: GameState, factionId: FactionId, operatio
     requirePlaying(next);
     const faction = factionOf(next, factionId);
     const operation = ownedOperation(next, factionId, operationId);
-    if (buildLevel(operation) >= MAX_UNIT_BUILD) fail('A construção desta unidade já está no máximo.');
+    if (buildLevel(operation) >= MAX_UNIT_BUILD) fail('A construção desta negócio já está no máximo.');
     const step = nextBuildStep(operation);
     if (!step) fail('Não há mais expansões de construção disponíveis.');
     const city = cityById(operation.cityId);
@@ -523,7 +552,7 @@ export function expandUnitBusiness(state: GameState, factionId: FactionId, opera
     requirePlaying(next);
     const faction = factionOf(next, factionId);
     const operation = ownedOperation(next, factionId, operationId);
-    if (rangeLevel(operation) >= MAX_UNIT_RANGE) fail('O ramo de negócio desta unidade já está completo.');
+    if (rangeLevel(operation) >= MAX_UNIT_RANGE) fail('O ramo de negócio desta negócio já está completo.');
     const step = nextRangeStep(operation);
     if (!step) fail('Não há mais expansões de negócio disponíveis.');
     const city = cityById(operation.cityId);
@@ -539,6 +568,25 @@ export function expandUnitBusiness(state: GameState, factionId: FactionId, opera
       factionId,
     );
     return `${step.name} ativada em ${city.name}.`;
+  });
+}
+
+export function improveOperation(state: GameState, factionId: FactionId, operationId: string, key: ImprovementKey): CommandResult {
+  return withState(state, (next) => {
+    requirePlaying(next);
+    const faction = factionOf(next, factionId);
+    const operation = ownedOperation(next, factionId, operationId);
+    const level = improvementLevel(operation, key);
+    if (level >= MAX_IMPROVEMENT) fail('Esta melhoria já está no máximo.');
+    const city = cityById(operation.cityId);
+    if (!city) fail('Cidade do negócio não existe mais no atlas.');
+    const cost = improvementCost(city, operation.sector, key, level);
+    requireAfford(next, factionId, cost);
+    payCost(faction.stocks, cost);
+    operation[key] = level + 1;
+    const def = IMPROVEMENTS.find((item) => item.key === key)!;
+    logEntry(next, 'operacoes', `${FACTIONS[factionId].short}: ${def.name} nível ${level + 1} em ${city.name}.`, factionId);
+    return `${def.name} melhorada em ${city.name}. O lucro mensal já subiu.`;
   });
 }
 
@@ -572,7 +620,7 @@ export function canBuild(
 ): { ok: boolean; reason: string | null; cost: Partial<Record<ResourceKey, number>> | null; cycles: number | null } {
   const faction = state.factions[factionId];
   const level = tile.buildings[building] ?? 0;
-  if (tile.owner !== factionId) return { ok: false, reason: 'Esta praça não é sua operação.', cost: null, cycles: null };
+  if (tile.owner !== factionId) return { ok: false, reason: 'Esta país não é sua operação.', cost: null, cycles: null };
   if (level >= 3) return { ok: false, reason: 'Nível máximo.', cost: null, cycles: null };
   const nextLevel = level + 1;
   const techRequired = BUILDINGS[building].techUnlock?.[nextLevel];
@@ -606,16 +654,16 @@ export function canBuild(
 }
 
 export function expansionPreview(state: GameState, factionId: FactionId, tile: Tile) {
-  const anchor = expansionAnchor(state, factionId, tile);
-  const dev = anchor ? developmentOf(anchor) : 0;
+  const access = countryAccess(state, factionId, tile);
   return {
-    anchor,
-    dev,
-    required: requiredDevelopment(tile),
+    anchor: expansionAnchor(state, factionId, tile),
+    dev: 0,
+    required: 0,
     cost: expansionCost(state, factionId, tile),
-    canAfford: canAfford(state.factions[factionId].stocks, expansionCost(state, factionId, tile)),
+    canAfford: state.factions[factionId].stocks.creditos >= access.cost,
     owned: tile.owner !== null,
-    adjacent: Boolean(anchor),
+    adjacent: access.adjacent,
+    access,
   };
 }
 
@@ -651,15 +699,8 @@ export function foundSeat(
     const host = next.tiles[city.countryId];
     if (!host) fail('O país da cidade não faz parte do tabuleiro.');
     const player = next.factions[next.playerFactionId];
-    if (host.owner && host.owner !== player.id) fail('A cidade está na área de outra companhia.');
-    if (!host.owner) {
-      // Fundar a sede instala a matriz no país anfitrião (primeira decisão do jogador).
-      const own = tilesOfFaction(next.tiles, player.id).length;
-      const capacity = adminCapacityOfState(next, player.id);
-      if (own > 0 && own >= capacity) fail('Capacidade administrativa esgotada para instalar a sede no país anfitrião.');
-      host.owner = player.id;
-      host.unrest = Math.max(host.unrest, 8);
-    }
+    if (host.owner && host.owner !== player.id) fail('A cidade está num país de um grupo rival. Escolha uma cidade num país onde você já tem licença.');
+    if (!host.owner) fail(`Você ainda não tem licença em ${host.name}. Compre a licença desse país no mapa antes de mudar a sede para lá.`);
     const previous = next.tiles[player.capitalId];
     if (previous && previous.id !== host.id) previous.isCapital = false;
     host.isCapital = true;

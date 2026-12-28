@@ -22,12 +22,12 @@ export const POP_FOOD = 0;
 export const POP_ENERGY = 0;
 export const POP_GOODS = 0;
 /**
- * Salários e encargos por ponto de população das praças, por ciclo (R$).
+ * Salários e encargos por ponto de população das países, por mês (R$).
  * A população do tabuleiro é um índice econômico, não o censo: cada ponto
  * representa algumas dezenas de milhares de trabalhadores da rede.
  */
-export const SALARY_PER_POP = 96_000;
-/** Vendas urbanas por ponto de população, por ciclo (R$). */
+export const SALARY_PER_POP = 145_000;
+/** Vendas urbanas por ponto de população, por mês (R$). */
 export const TAX_PER_POP = 82_000;
 export const BASE_ADMIN_CAPACITY = 4;
 
@@ -46,7 +46,7 @@ export interface EconomyDemands {
   population: Flow;
   industry: Flow;
   upkeep: Flow;
-  /** Pessoal, mercadorias e aluguéis das unidades de negócio. */
+  /** Pessoal, mercadorias e aluguéis das negócios de negócio. */
   operations: Flow;
 }
 
@@ -512,7 +512,7 @@ export function computeEconomy(state: GameState, factionId: FactionId): FactionE
 /** Receita e despesa da companhia, já convertidas para dinheiro. */
 function financeReport(sources: EconomySources, demands: EconomyDemands): FinanceReport {
   const revenue: FinanceLine[] = [
-    { key: 'unidades', label: 'Unidades de negócio', value: moneyOf(sources.operations) },
+    { key: 'unidades', label: 'Seus negócios', value: moneyOf(sources.operations) },
     { key: 'vendas', label: 'Vendas urbanas', value: moneyOf(sources.taxes) },
     { key: 'comercio', label: 'Rede comercial', value: moneyOf(sources.commerce) },
     { key: 'infraestrutura', label: 'Fazendas, indústrias e portos', value: moneyOf(sources.base) + moneyOf(sources.nodes) + moneyOf(sources.buildings) },
@@ -521,9 +521,9 @@ function financeReport(sources: EconomySources, demands: EconomyDemands): Financ
 
   const costs: FinanceLine[] = [
     { key: 'pessoal', label: 'Pessoal e utilidades', value: moneyOf(demands.population) },
-    { key: 'operacao', label: 'Operação das unidades', value: moneyOf(demands.operations) },
+    { key: 'operacao', label: 'Custos dos negócios', value: moneyOf(demands.operations) },
     { key: 'insumos', label: 'Insumos e mercadorias', value: moneyOf(demands.industry) },
-    { key: 'manutencao', label: 'Manutenção de estruturas', value: moneyOf(demands.upkeep) },
+    { key: 'manutencao', label: 'Manutenção das melhorias do país', value: moneyOf(demands.upkeep) },
   ].filter((line) => line.value > 50);
 
   const income = revenue.reduce((sum, line) => sum + line.value, 0);
@@ -532,19 +532,21 @@ function financeReport(sources: EconomySources, demands: EconomyDemands): Financ
 }
 
 /** Applies production, demand, population growth and unrest for one faction. */
-export function applyEconomy(state: GameState, factionId: FactionId): FactionEconomy {
+export function applyEconomy(state: GameState, factionId: FactionId, options: { cashFraction?: number; monthlyDynamics?: boolean } = {}): FactionEconomy {
+  const cashFraction = options.cashFraction ?? 1;
+  const monthlyDynamics = options.monthlyDynamics ?? true;
   const faction = state.factions[factionId];
   const eco = computeEconomy(state, factionId);
   const tiles = tilesOfFaction(state.tiles, factionId);
 
   // A companhia opera com caixa: recebe, paga e recompra insumos no mercado.
-  const available = faction.stocks.creditos + eco.finance.income;
-  const paid = Math.min(available, eco.finance.expenses);
+  const available = faction.stocks.creditos + eco.finance.income * cashFraction;
+  const paid = Math.min(available, eco.finance.expenses * cashFraction);
   const cashAfter = Math.round(Math.max(0, available - paid));
   const actualDemand = EMPTY_FLOW();
   const deltas = EMPTY_FLOW();
   actualDemand.creditos = Math.round(paid);
-  deltas.creditos = round1(eco.finance.income - paid);
+  deltas.creditos = round1(eco.finance.income * cashFraction - paid);
   for (const k of RESOURCE_KEYS) {
     if (k === 'creditos') continue;
     faction.stocks[k] = 0;
@@ -555,11 +557,14 @@ export function applyEconomy(state: GameState, factionId: FactionId): FactionEco
   faction.lastProduction = { ...eco.production };
   faction.lastConsumption = actualDemand;
   faction.shortages = [];
-  // Insolvência: caixa vazio e resultado negativo por ciclos seguidos.
-  faction.deficitCycles = cashAfter <= 0.1 && eco.finance.net < 0
-    ? (faction.deficitCycles ?? 0) + 1
-    : 0;
+  // Insolvência: caixa vazio e resultado negativo por meses seguidos.
+  if (monthlyDynamics) {
+    faction.deficitCycles = cashAfter <= 0.1 && eco.finance.net < 0
+      ? (faction.deficitCycles ?? 0) + 1
+      : 0;
+  }
 
+  if (!monthlyDynamics) return eco;
   // Unrest pressure & population dynamics
   const adminLevels = tiles.reduce((sum, t) => sum + t.buildings.administrativo, 0);
   const tech = techEffects(faction);

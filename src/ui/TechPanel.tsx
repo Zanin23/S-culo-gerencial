@@ -64,7 +64,7 @@ function TechCard({
         ) : project ? (
           <div className="tech-card__progress">
             <ProgressBar value={Math.max(0, game.cycle - project.startedCycle)} max={Math.max(1, project.completesCycle - project.startedCycle)} tone="blue" thin />
-            <span>Ciclo {project.completesCycle}</span>
+            <span>Mês {project.completesCycle}</span>
           </div>
         ) : (
           <>
@@ -128,7 +128,7 @@ export function TechPanel() {
         <div className="summary-card summary-card--blue">
           <span className="summary-card__label"><Icon name="Coins" size={14} /> Caixa para pesquisa</span>
           <strong>{money(faction.stocks.creditos)}</strong>
-          <span className="summary-card__delta">{money(eco.finance.income)}/ciclo</span>
+          <span className="summary-card__delta">{money(eco.finance.income)}/mês</span>
           <small>Centros de P&amp;D entram na receita e reduzem o custo dos projetos</small>
         </div>
         <div className="summary-card">
@@ -161,7 +161,7 @@ export function TechPanel() {
                 <div>
                   <strong>{project.label}</strong>
                   <ProgressBar value={Math.max(0, game.cycle - project.startedCycle)} max={Math.max(1, project.completesCycle - project.startedCycle)} tone="blue" thin />
-                  <small>Conclui no ciclo {project.completesCycle} · {Math.max(0, project.completesCycle - game.cycle)} ciclo(s)</small>
+                  <small>Conclui no mês {project.completesCycle} · {Math.max(0, project.completesCycle - game.cycle)} mês(s)</small>
                 </div>
               </div>
             ))}
@@ -218,7 +218,7 @@ export function TechPanel() {
 
       <div className="panel-note">
         <Icon name="Info" size={14} />
-        <p>Pré-requisitos são obrigatórios. Pesquisar não exige que a tecnologia anterior esteja na mesma praça. Os pontos de P&amp;D acumulam entre ciclos e não é gasto por manutenção.</p>
+        <p>Pré-requisitos são obrigatórios. Pesquisar não exige que a tecnologia anterior esteja na mesma país. Os pontos de P&amp;D acumulam entre meses e não é gasto por manutenção.</p>
       </div>
 
       <Modal
@@ -292,7 +292,7 @@ export function TechPanel() {
               <span>Custo com desconto atual ({Math.round(discount * 100)}%)</span>
               <Cost cost={{ creditos: cashCost(selectedTech.cost.conhecimento, selectedTech.cost.creditos, discount) }} stocks={faction.stocks} />
             </div>
-            <p className="table-note">O custo é pago na abertura do projeto. A conclusão leva {selectedTech.tier >= 3 ? 3 : 2} ciclos e não pode ser acelerada por dinheiro.</p>
+            <p className="table-note">O custo é pago na abertura do projeto. A conclusão leva {selectedTech.tier >= 3 ? 3 : 2} meses e não pode ser acelerada por dinheiro.</p>
           </div>
         ) : null}
       </Modal>

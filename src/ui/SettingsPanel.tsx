@@ -54,8 +54,8 @@ export function SettingsPanel() {
               <strong>{saveError ? 'O último salvamento falhou' : savedAt ? 'Campanha guardada neste navegador' : 'Salvamento automático ativo'}</strong>
               <span>
                 {savedAt
-                  ? `Último registro às ${new Date(savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ciclo ${game.cycle}`
-                  : 'Um snapshot é gravado ao final de cada ciclo e ao fechar a aba.'}
+                  ? `Último registro às ${new Date(savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · mês ${game.cycle}`
+                  : 'O jogo salva sozinho todo mês e a cada decisão.'}
               </span>
             </div>
           </div>
@@ -74,15 +74,15 @@ export function SettingsPanel() {
           <SectionHeader eyebrow="Interface" title="Leitura do jogo" icon="Eye" />
           <div className="settings-row">
             <div>
-              <strong>Resumo de ciclo</strong>
-              <span>Mostra o boletim com produção, saldo e alertas ao fechar cada ciclo.</span>
+              <strong>Pausar em eventos</strong>
+              <span>Quando surgir uma decisão importante, o relógio pausa até você escolher.</span>
             </div>
             <button
               className={cx('switch', game.settings.showDigest && 'is-on')}
               onClick={toggleDigest}
               role="switch"
               aria-checked={game.settings.showDigest}
-              aria-label="Resumo de ciclo"
+              aria-label="Pausar em eventos"
               type="button"
             >
               <span />
@@ -91,7 +91,7 @@ export function SettingsPanel() {
           <div className="settings-row">
             <div>
               <strong>Atalhos</strong>
-              <span>1–6 trocam de tela · 0 abre o relatório · espaço avança um ciclo · Esc fecha modais · ? abre o manual.</span>
+              <span>Espaço pausa/continua · 1–6 trocam de tela · ? abre o guia.</span>
             </div>
             <Badge tone="neutral">teclado</Badge>
           </div>
@@ -134,12 +134,12 @@ export function SettingsPanel() {
         <section className="card">
           <SectionHeader eyebrow="Arquitetura" title="Pronto para um servidor" icon="Network" />
           <p className="muted small">
-            O motor é determinístico e separado da interface: cada ação passa por comandos validados e o ciclo é uma função sobre o estado.
+            O motor é determinístico e separado da interface: cada ação passa por comandos validados e o mês é uma função sobre o estado.
           </p>
           <div className="about-grid">
             <div><span>Estado</span><strong>Seed + RNG próprios</strong><p>Snapshots versionados e serializáveis em JSON.</p></div>
             <div><span>Comandos</span><strong>Revalidação total</strong><p>Dono, custo, vagas e pré-requisitos checados no motor.</p></div>
-            <div><span>Auditoria</span><strong>Log append-only</strong><p>Registro por ciclo, com facção e tipo.</p></div>
+            <div><span>Auditoria</span><strong>Log append-only</strong><p>Registro por mês, com facção e tipo.</p></div>
             <div><span>Online</span><strong>Fora do MVP</strong><p>Sem transporte, contas ou matchmaking nesta versão.</p></div>
           </div>
           <p className="muted small" style={{ marginTop: 10 }}>

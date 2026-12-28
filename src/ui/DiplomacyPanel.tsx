@@ -86,9 +86,9 @@ function CompanyCard({ id }: { id: FactionId }) {
       </div>
 
       <div className="house-card__stats">
-        <div><span>Relevância</span><strong>{fmt(score)}</strong></div>
-        <div><span>Praças</span><strong>{territories}</strong></div>
-        <div><span>Unidades</span><strong>{operations}</strong></div>
+        <div><span>Pontos</span><strong>{fmt(score)}</strong></div>
+        <div><span>Países</span><strong>{territories}</strong></div>
+        <div><span>Negócios</span><strong>{operations}</strong></div>
         <div><span>Tecnologias</span><strong>{other.techs.length}</strong></div>
       </div>
 
@@ -104,7 +104,7 @@ function CompanyCard({ id }: { id: FactionId }) {
           className="button button--tiny button--ghost"
           disabled={!canGift}
           onClick={() => gift(id)}
-          title={player.lastGiftCycle === game.cycle ? 'Um presente por ciclo.' : `Custo: ${money(GIFT_COST.creditos)} em presentes.`}
+          title={player.lastGiftCycle === game.cycle ? 'Um presente por mês.' : `Custo: ${money(GIFT_COST.creditos)} em presentes.`}
           type="button"
         >
           <Icon name="Gem" size={13} /> Presente
@@ -123,7 +123,7 @@ function CompanyCard({ id }: { id: FactionId }) {
 
       <div className="house-card__hints">
         {treatyState('trade').reason && !relation.trade ? <span>{treatyState('trade').reason}</span> : null}
-        {relation.trade ? <span className="tone-teal">Acordo comercial rende créditos e relações a cada ciclo.</span> : null}
+        {relation.trade ? <span className="tone-teal">Acordo comercial rende créditos e relações a cada mês.</span> : null}
         {relation.alliance ? <span className="tone-teal">Parceria estratégica: receita extra e estabilidade.</span> : null}
       </div>
     </article>
@@ -167,10 +167,10 @@ export function DiplomacyPanel() {
           <small>Objetivo de campanha: 2 acordos ativos.</small>
         </div>
         <div className="summary-card">
-          <span className="summary-card__label"><Icon name="Store" size={14} /> Unidades rivais</span>
+          <span className="summary-card__label"><Icon name="Store" size={14} /> Negócios rivais</span>
           <strong>{rivalOperations}</strong>
           <span className="summary-card__delta">disputando mercado</span>
-          <small>Mais unidades rivais = menos participação por cidade.</small>
+          <small>Mais negócios rivais = menos participação por cidade.</small>
         </div>
         <div className="summary-card">
           <span className="summary-card__label"><Icon name="Scale" size={14} /> Reputação média</span>
@@ -182,7 +182,7 @@ export function DiplomacyPanel() {
 
       {offers.length ? (
         <section className="view-card offers-card">
-          <SectionHeader eyebrow="Aguardando resposta" title={`${offers.length} proposta${offers.length > 1 ? 's' : ''} na mesa`} icon="Bell" action={<Badge tone="gold">expira em até 3 ciclos</Badge>} />
+          <SectionHeader eyebrow="Aguardando resposta" title={`${offers.length} proposta${offers.length > 1 ? 's' : ''} na mesa`} icon="Bell" action={<Badge tone="gold">expira em até 3 meses</Badge>} />
           <div className="offer-list">
             {offers.map((offer) => {
               const house = FACTIONS[offer.from];
@@ -191,7 +191,7 @@ export function DiplomacyPanel() {
                   <span className="crest" style={{ borderColor: house.color, color: house.color }}>{house.short.slice(0, 1)}</span>
                   <div className="offer-row__body">
                     <strong>{house.short} propõe {offerLabel(offer.kind).toLowerCase()}</strong>
-                    <span>{house.leader} aguarda uma resposta. Expira no ciclo {offer.expiresCycle}.</span>
+                    <span>{house.leader} aguarda uma resposta. Expira no mês {offer.expiresCycle}.</span>
                   </div>
                   <button className="button button--tiny button--primary" onClick={() => answerOffer(offer.id, true)} type="button"><Icon name="Check" size={12} /> Aceitar</button>
                   <button className="button button--tiny button--ghost" onClick={() => answerOffer(offer.id, false)} type="button"><Icon name="X" size={12} /> Recusar</button>
@@ -220,7 +220,7 @@ export function DiplomacyPanel() {
                 <div className="feed-row" key={entry.id}>
                   <span className="feed-row__icon"><Icon name={entry.kind === 'operacoes' ? 'Store' : 'Handshake'} size={13} /></span>
                   <div>
-                    <span className="feed-row__meta">Ciclo {entry.cycle} · {entry.kind}</span>
+                    <span className="feed-row__meta">Mês {entry.cycle} · {entry.kind}</span>
                     <p>{entry.text}</p>
                   </div>
                 </div>
@@ -232,10 +232,10 @@ export function DiplomacyPanel() {
           <SectionHeader eyebrow="Protocolo" title="Como negociar" icon="Info" />
           <ul className="benefit-list">
             <li><Icon name="Gem" size={13} /> Presentes custam {money(GIFT_COST.creditos)} e elevam o relacionamento.</li>
-            <li><Icon name="Coins" size={13} /> Acordo comercial exige relações 20 e {money(Math.round(proposeCost('trade') * RESOURCE_VALUE.influencia))}; rende caixa a cada ciclo.</li>
+            <li><Icon name="Coins" size={13} /> Acordo comercial exige relações 20 e {money(Math.round(proposeCost('trade') * RESOURCE_VALUE.influencia))}; rende caixa a cada mês.</li>
             <li><Icon name="Shield" size={13} /> Trégua de concorrência exige relações 32 e {money(Math.round(proposeCost('nonAggression') * RESOURCE_VALUE.influencia))}.</li>
             <li><Icon name="Handshake" size={13} /> Parceria estratégica exige relações 62 e {money(Math.round(proposeCost('alliance') * RESOURCE_VALUE.influencia))}.</li>
-            <li><Icon name="Store" size={13} /> Unidades rivais disputam participação nas mesmas cidades.</li>
+            <li><Icon name="Store" size={13} /> Negócios rivais disputam participação nas mesmas cidades.</li>
           </ul>
           <div className="protocol-note">
             <Icon name="Info" size={13} /> Ofertas recebidas expiram; aceitar pode consolidar a parceria e liberar receita.
