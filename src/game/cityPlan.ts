@@ -95,11 +95,11 @@ export interface BuildingArchetype {
 export const BUILDING_ARCHETYPES: BuildingArchetype[] = [
   { kind: 'torre', roof: 'crown', w: [30, 44], d: [28, 40], h: [92, 186], styles: [3, 4, 5], crown: 2, weight: { centro: 26, residencial: 0, industrial: 0, periferia: 0 } },
   { kind: 'comercial', roof: 'crown', w: [26, 38], d: [22, 32], h: [38, 84], styles: [3, 5, 0], crown: 1, weight: { centro: 24, residencial: 5, industrial: 0, periferia: 0 } },
-  { kind: 'predio', roof: 'flat', w: [24, 34], d: [20, 28], h: [18, 40], styles: [0, 2, 1], crown: 1, weight: { centro: 16, residencial: 30, industrial: 0, periferia: 4 } },
-  { kind: 'solar', roof: 'flat', w: [22, 32], d: [18, 26], h: [11, 22], styles: [0, 2, 6], crown: 0, weight: { centro: 6, residencial: 22, industrial: 0, periferia: 8 } },
-  { kind: 'casa', roof: 'gable', w: [12, 18], d: [12, 18], h: [6, 9], styles: [0, 2, 6], crown: 0, weight: { centro: 0, residencial: 18, industrial: 0, periferia: 58 } },
-  { kind: 'villa', roof: 'hip', w: [16, 24], d: [14, 20], h: [7, 11], styles: [0, 1, 6], crown: 0, weight: { centro: 0, residencial: 15, industrial: 0, periferia: 22 } },
-  { kind: 'galpao', roof: 'saw', w: [34, 54], d: [26, 42], h: [9, 16], styles: [2, 5], crown: 0, weight: { centro: 0, residencial: 0, industrial: 78, periferia: 6 } },
+  { kind: 'predio', roof: 'flat', w: [26, 36], d: [22, 30], h: [21, 46], styles: [0, 2, 1], crown: 1, weight: { centro: 16, residencial: 30, industrial: 0, periferia: 4 } },
+  { kind: 'solar', roof: 'flat', w: [24, 34], d: [20, 28], h: [14, 27], styles: [0, 2, 6], crown: 0, weight: { centro: 6, residencial: 22, industrial: 0, periferia: 8 } },
+  { kind: 'casa', roof: 'gable', w: [14, 20], d: [14, 20], h: [7.5, 11], styles: [0, 2, 6], crown: 0, weight: { centro: 0, residencial: 18, industrial: 0, periferia: 58 } },
+  { kind: 'villa', roof: 'hip', w: [18, 26], d: [16, 22], h: [8.5, 13], styles: [0, 1, 6], crown: 0, weight: { centro: 0, residencial: 15, industrial: 0, periferia: 22 } },
+  { kind: 'galpao', roof: 'saw', w: [38, 58], d: [30, 46], h: [11, 19], styles: [2, 5], crown: 0, weight: { centro: 0, residencial: 0, industrial: 78, periferia: 6 } },
   { kind: 'marco', roof: 'crown', w: [24, 32], d: [24, 32], h: [58, 112], styles: [6], crown: 2, weight: { centro: 4, residencial: 0, industrial: 0, periferia: 0 } },
 ];
 
@@ -602,7 +602,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
       if (!passable(x, y)) break;
     }
     for (const run of clipRuns(pts, passable, 90)) {
-      roads.push({ pts: run, width: rng.between(24, 32), kind: 'arterial' });
+      roads.push({ pts: run, width: rng.between(34, 42), kind: 'arterial' });
     }
   }
 
@@ -619,7 +619,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
       pts.push([center[0] + Math.cos(angle) * localRadius, center[1] + Math.sin(angle) * localRadius]);
     }
     for (const run of clipRuns(pts, passable, 110)) {
-      roads.push({ pts: run, width: ring === 0 ? 22 : 26, kind: 'anel' });
+      roads.push({ pts: run, width: ring === 0 ? 30 : 34, kind: 'anel' });
     }
   }
 
@@ -634,7 +634,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
       const far = Math.hypot(cx, cy) / half;
       const angle = baseAngle + Math.PI / 2 + (far > 0.55 ? Math.PI / 4 : 0) + rng.between(-0.22, 0.22);
       gridAngles[dj * 3 + di] = angle;
-      const spacing = rng.between(118, 168);
+      const spacing = rng.between(142, 188);
       const bounds = districtSpan / 2 - 8;
       const limit = Math.ceil((bounds * 1.5) / spacing) + 1;
       for (let k = -limit; k <= limit; k += 1) {
@@ -670,7 +670,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
           // Nem toda linha da malha vira rua: quebras deixam quadras maiores e
           // mais irregulares, como em tecido urbano real.
           if (k !== 0 && rng.chance(0.1)) continue;
-          const width = k === 0 ? 20 : rng.between(14, 17);
+          const width = k === 0 ? 26 : rng.between(19, 22);
           for (const run of clipRuns(pts, passable, 110)) {
             roads.push({ pts: run, width, kind: 'rua' });
           }
@@ -681,7 +681,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
 
   // 4. Rasteriza as ruas para separar quadras.
   for (const road of roads) {
-    rasterizeThickLine(plan.road, road.pts, Math.max(road.width, 13), cells, cell, 1);
+    rasterizeThickLine(plan.road, road.pts, Math.max(road.width, 18), cells, cell, 1);
   }
 
   // 5. Quadras = componentes conexos de terra fora de ruas e água.
@@ -805,7 +805,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
   for (const block of blockInfo) {
     if (parkBlocks[block.id] || !parkable(block)) continue;
     const distance = Math.hypot(block.center[0], block.center[1]);
-    const chance = distance < 900 ? 0.085 : distance < 2100 ? 0.058 : 0.036;
+    const chance = distance < 900 ? 0.035 : distance < 2100 ? 0.05 : 0.036;
     if (!rng.chance(chance)) continue;
     parkBy(block);
     const neighbours = blockInfo
@@ -994,7 +994,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
     maxRows: number;
   }
   const ZONE_MASS: Record<BuildingZone, ZoneMass> = {
-    centro: { pitch: 58, fill: 0.84, gap: 8, cover: [0.68, 0.86], maxCols: 6, maxRows: 6 },
+    centro: { pitch: 47, fill: 0.98, gap: 5, cover: [0.84, 0.97], maxCols: 8, maxRows: 8 },
     residencial: { pitch: 46, fill: 0.96, gap: 6, cover: [0.72, 0.9], maxCols: 8, maxRows: 8 },
     industrial: { pitch: 58, fill: 0.94, gap: 10, cover: [0.72, 0.9], maxCols: 6, maxRows: 6 },
     periferia: { pitch: 50, fill: 0.74, gap: 8, cover: [0.68, 0.86], maxCols: 8, maxRows: 8 },
@@ -1026,21 +1026,19 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
 
   const gardenSpots: Array<{ x: number; y: number; s: number }> = [];
   const fits = (block: BlockShape, x: number, y: number, w: number, d: number, rot: number): boolean => {
+    const centerIndex = cellIndex(plan, x, y);
+    if (centerIndex < 0 || blockLabels[centerIndex] !== block.id) return false;
     const cosA = Math.cos(rot);
     const sinA = Math.sin(rot);
     const halfW = w / 2;
     const halfD = d / 2;
-    for (let u = -halfW; u <= halfW + 0.001; u += 7) {
-      for (let v = -halfD; v <= halfD + 0.001; v += 7) {
-        const px = x + u * cosA - v * sinA;
-        const py = y + u * sinA + v * cosA;
-        if (Math.abs(px) > half * 0.92 || Math.abs(py) > half * 0.92) return false;
-        const index = cellIndex(plan, px, py);
-        if (index < 0) return false;
-        if (plan.land[index] === 0 || plan.road[index] === 1 || plan.park[index] === 1) return false;
-        if (plotCells[index] === 1) return false;
-        if (blockLabels[index] !== block.id) return false;
-      }
+    for (const [u, v] of [[-halfW, -halfD], [halfW, -halfD], [-halfW, halfD], [halfW, halfD], [0, -halfD], [0, halfD]] as Array<[number, number]>) {
+      const px = x + u * cosA - v * sinA;
+      const py = y + u * sinA + v * cosA;
+      if (Math.abs(px) > half * 0.94 || Math.abs(py) > half * 0.94) return false;
+      const index = cellIndex(plan, px, py);
+      if (index < 0) return false;
+      if (plan.land[index] === 0 || plan.park[index] === 1 || plotCells[index] === 1) return false;
     }
     return true;
   };
@@ -1151,7 +1149,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
         cellsUV.push({ u: du * cosA + dv * sinA, v: -du * sinA + dv * cosA });
       }
       const bandDepth = Math.min(19, Math.max(15, Math.min(spanU, spanV) * 0.34));
-      const skip = zone === 'periferia' ? 0.42 : 0.2;
+      const skip = zone === 'periferia' ? 0.3 : 0.08;
       let spot = block.id * 97 + 5;
 
       const placeRow = (cells: Array<{ u: number; v: number }>, alongU: boolean) => {
@@ -1238,7 +1236,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
         for (let row = 0; row < innerRows; row += 1) {
           for (let col = 0; col < innerCols; col += 1) {
             const innerSpot = block.id * 211 + row * 17 + col * 5;
-            if (noiseFor(innerSpot) > (zone === 'periferia' ? 0.36 : 0.62)) continue;
+            if (noiseFor(innerSpot) > (zone === 'periferia' ? 0.45 : 0.8)) continue;
             if (lotInnerW < 16 || lotInnerD < 14) continue;
             const u = -((innerCols - 1) * Math.min(pitch, innerU / innerCols)) / 2 + col * Math.min(pitch, innerU / innerCols);
             const v = -((innerRows - 1) * Math.min(pitch, innerV / innerRows)) / 2 + row * Math.min(pitch, innerV / innerRows);
@@ -1344,6 +1342,43 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
     }
   }
 
+  // Infill urbano: quadra central ou de bairro sem volumes ganha prédios de
+  // frente de rua — o centro não pode ser um estacionamento bege.
+  for (const block of blockInfo) {
+    if (block.size < 7 || parkBlocks[block.id] || blockRural[block.id]) continue;
+    const zone = blockZones[block.id];
+    if (zone !== 'centro' && zone !== 'residencial') continue;
+    const distance = Math.hypot(block.center[0], block.center[1]);
+    if (distance > 1900 * cityScale) continue;
+    const near = plan.buildings.filter(
+      (building) => Math.hypot(building.x - block.center[0], building.y - block.center[1]) < 95,
+    ).length;
+    if (near >= 4) continue;
+    const cosA = Math.cos(block.angle);
+    const sinA = Math.sin(block.angle);
+    const spanU = Math.max(24, block.uMax - block.uMin);
+    const spanV = Math.max(24, block.vMax - block.vMin);
+    const cols = Math.max(1, Math.min(3, Math.floor(spanU / 52)));
+    const rows = Math.max(1, Math.min(3, Math.floor(spanV / 52)));
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const u = (block.uMin + block.uMax) / 2 + (col - (cols - 1) / 2) * Math.min(54, spanU / cols);
+        const v = (block.vMin + block.vMax) / 2 + (row - (rows - 1) / 2) * Math.min(54, spanV / rows);
+        const x = block.center[0] + u * cosA - v * sinA;
+        const y = block.center[1] + u * sinA + v * cosA;
+        const spot = block.id * 331 + row * 13 + col * 7;
+        if (noiseFor(spot) > 0.92) continue;
+        const archetype = zone === 'centro'
+          ? pickArchetype(rng, 'centro')
+          : (noiseFor(spot + 1) < 0.6 ? MID_RISE : pickArchetype(rng, 'residencial'));
+        const width = Math.min(44, Math.max(24, spanU / cols - 8));
+        const depth = Math.min(36, Math.max(20, spanV / rows - 8));
+        if (!canPlace(x, y, Math.hypot(width, depth) * 0.5)) continue;
+        placeBuilding(block, zone, archetype, x, y, width, depth, block.angle, distance, spot);
+      }
+    }
+  }
+
   // Índice de ocupação para impedir árvores dentro de construções.
   const solidBuckets = new Map<number, Array<{ x: number; y: number; r: number }>>();
   for (const building of plan.buildings) {
@@ -1377,7 +1412,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
     plan.trees.push({
       x: Math.round((x + rng.between(-7, 7)) * 10) / 10,
       y: Math.round((y + rng.between(-7, 7)) * 10) / 10,
-      s: Math.round(rng.between(3.4, 6.8) * 10) / 10,
+      s: Math.round(rng.between(4.6, 8.4) * 10) / 10,
     });
   }
   for (const spot of gardenSpots) {
@@ -1389,14 +1424,14 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
     });
   }
   for (const road of roads) {
-    if (road.width < 20) continue;
+    if (road.width < 19) continue;
     const offset = road.width * 0.5 + 6.5;
     for (let index = 0; index < road.pts.length - 1; index += 1) {
       const [x1, y1] = road.pts[index];
       const [x2, y2] = road.pts[index + 1];
       const length = Math.hypot(x2 - x1, y2 - y1);
       if (length < 14) continue;
-      const steps = Math.max(1, Math.round(length / 54));
+      const steps = Math.max(1, Math.round(length / 40));
       const nx = (-(y2 - y1) / length) * offset;
       const ny = ((x2 - x1) / length) * offset;
       for (let step = 0; step < steps; step += 1) {
@@ -1406,7 +1441,7 @@ export function generateCityPlan(cityId: string, seed = 0): CityPlan {
         const y = y1 + (y2 - y1) * t + ny * side;
         if (!freePoint(x, y) || !clearOfBuildings(x, y, 3)) continue;
         if (!rng.chance(0.72)) continue;
-        plan.trees.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, s: Math.round(rng.between(3, 4.4) * 10) / 10 });
+        plan.trees.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, s: Math.round(rng.between(4.2, 6) * 10) / 10 });
       }
     }
   }

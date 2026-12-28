@@ -8,7 +8,7 @@ import { cx } from './primitives';
 // Mapa 2D de contingência (e alternativa acessível): projeção equirretangular.
 // Usa exatamente os mesmos dados e seleção do globo 3D.
 
-const NEUTRAL = ['#5f7b80', '#6d7c6e', '#7d7461', '#657c78', '#73786d', '#607a85'];
+const NEUTRAL = ['#7ec850', '#5fbf77', '#a8c256', '#66cc8a', '#8fd14f', '#4caf50'];
 
 function polygonPath(rings: number[][]): string {
   const parts: string[] = [];
@@ -210,7 +210,7 @@ export const FlatAtlas = forwardRef<FlatAtlasHandle, FlatAtlasProps>(function Fl
       role="group"
       aria-label="Mapa-múndi bidimensional interativo"
     >
-      <rect x={view.x} y={view.y} width={width} height={height} fill="#081820" onClick={onClear} />
+      <rect x={view.x} y={view.y} width={width} height={height} fill="#4db8e8" onClick={onClear} />
       <g className="flat-grid" aria-hidden="true">
         {Array.from({ length: 11 }).map((_, index) => (
           <line key={`h${index}`} x1={view.x} x2={view.x + width} y1={index * 18} y2={index * 18} />
@@ -224,14 +224,14 @@ export const FlatAtlas = forwardRef<FlatAtlasHandle, FlatAtlasProps>(function Fl
         const tile = tiles[iso];
         if (!tile) return null;
         const owner = tile.owner;
-        const fill = owner ? FACTIONS[owner].color : claimable.has(iso) ? '#3e6f66' : NEUTRAL[Math.abs(iso.charCodeAt(0) + iso.charCodeAt(2)) % NEUTRAL.length];
+        const fill = owner ? FACTIONS[owner].color : claimable.has(iso) ? '#f2c14e' : NEUTRAL[Math.abs(iso.charCodeAt(0) + iso.charCodeAt(2)) % NEUTRAL.length];
         return (
           <path
             key={iso}
             d={paths[iso]}
             fill={fill}
-            fillOpacity={owner ? (owner === playerId ? 0.92 : 0.68) : 0.5}
-            stroke="#061318"
+            fillOpacity={owner ? (owner === playerId ? 0.95 : 0.8) : 0.92}
+            stroke="#ffffff"
             strokeWidth={0.35 / view.k}
             fillRule="evenodd"
             className={cx('flat-country', iso === selectedCountryId && 'is-selected', owner === playerId && 'is-player')}
@@ -256,7 +256,7 @@ export const FlatAtlas = forwardRef<FlatAtlasHandle, FlatAtlasProps>(function Fl
           d={province.d}
           fill={TERRAIN[focusCountryId ? tiles[focusCountryId]?.terrain ?? 'planicie' : 'planicie'].color}
           fillOpacity={0.62 + (index % 3) * 0.09}
-          stroke="#08171c"
+          stroke="#ffffff"
           strokeWidth={0.3 / view.k}
           className={cx('flat-province', province.id === selectedProvinceId && 'is-selected')}
           onClick={(event) => {

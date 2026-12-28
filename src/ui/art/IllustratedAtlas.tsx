@@ -22,22 +22,22 @@ import { cx } from '../primitives';
 // ─────────────────────────────────────────────────────────────────────────────
 // Atlas ilustrado: a carta central do jogo.
 //
-// Tinta sobre papel: o mar recebe hachura e rotas, a terra é lavada com a cor do
-// terreno e coberta por padrões desenhados à mão (píncaros, pinheiros, dunas,
-// ondas). Cada Casa pinta o território com um banho de cor e uma hachura; o
-// jogador vê de imediato o que é seu, o que é reivindicável e onde há cidades.
-// Navios, fumaça e bandeiras dão vida sem alterar nenhum dado do jogo.
+// Mundo low-poly limpo e colorido: oceano azul, terra em verdes/tons naturais
+// saturados com motivos leves de terreno (píncaros, pinheiros, dunas). Cada
+// companhia pinta o território com a sua cor viva; o jogador vê de imediato o
+// que é seu, o que é reivindicável e onde há cidades. Navios e bandeiras dão
+// vida sem alterar nenhum dado do jogo.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Papel, tinta e pigmentos da carta. */
-const PAPER = '#efe2c4';
-const PAPER_DEEP = '#e3d2ad';
-const SEA = '#9dbfb4';
-const SEA_DEEP = '#7ea79f';
-const INK = '#3b3226';
-const INK_SOFT = '#6c5f4a';
+/** Paleta do mundo: oceano azul, contorno claro e rótulos legíveis. */
+const PAPER = '#ffffff';
+const PAPER_DEEP = '#e2e8f0';
+const SEA = '#4db8e8';
+const SEA_DEEP = '#2e9fd8';
+const INK = '#1e3a4c';
+const INK_SOFT = '#47657a';
 
-/** Terra por terreno — lavagens quentes e dessaturadas. */
+/** Terra por terreno — tons naturais saturados estilo low-poly. */
 /** Inclinação da hachura de cada Casa (uma por quadrante, sem ambiguidade). */
 export const FACTION_HATCH_ANGLE: Record<string, number> = {
   concordia: 24,
@@ -47,12 +47,12 @@ export const FACTION_HATCH_ANGLE: Record<string, number> = {
 };
 
 const LAND: Record<TerrainKey, { wash: string; shade: string; motif: string }> = {
-  planicie: { wash: '#d3c480', shade: '#bfae6a', motif: '#a8934f' },
-  floresta: { wash: '#8fae6f', shade: '#789a5b', motif: '#577a45' },
-  colina: { wash: '#c9b172', shade: '#b2985a', motif: '#97794a' },
-  montanha: { wash: '#b3a795', shade: '#9b8f7d', motif: '#7c7061' },
-  costa: { wash: '#c2c483', shade: '#aab073', motif: '#8b9a5c' },
-  deserto: { wash: '#dcc08a', shade: '#c7a86f', motif: '#ab8a55' },
+  planicie: { wash: '#8fd14f', shade: '#74b83e', motif: '#5da332' },
+  floresta: { wash: '#4caf50', shade: '#3d9142', motif: '#2e7d32' },
+  colina: { wash: '#c2b280', shade: '#a8925a', motif: '#8a6d3b' },
+  montanha: { wash: '#a8b2c1', shade: '#8d99ae', motif: '#64748b' },
+  costa: { wash: '#66cc8a', shade: '#4db877', motif: '#35a05f' },
+  deserto: { wash: '#f2d38a', shade: '#e0b96a', motif: '#c49a4a' },
   agua: { wash: SEA, shade: SEA_DEEP, motif: SEA_DEEP },
 };
 
@@ -210,7 +210,7 @@ function TerrainPattern({ id, terrain }: { id: string; terrain: TerrainKey }) {
   }
 }
 
-/** Mar: hachura larga, ondas e marcas de sondagem. */
+/** Mar: ondas leves sobre o azul. */
 function SeaPatterns() {
   return (
     <>
@@ -220,22 +220,22 @@ function SeaPatterns() {
         </g>
       </pattern>
       <pattern id="atlas-sea-waves" width={90} height={90} patternUnits="userSpaceOnUse">
-        <g stroke="#6d968e" strokeWidth={0.8} opacity={0.5} fill="none" strokeLinecap="round">
+        <g stroke="#ffffff" strokeWidth={0.8} opacity={0.5} fill="none" strokeLinecap="round">
           <path d="M12 30c3-2.4 6-2.4 9 0s6 2.4 9 0" />
           <path d="M58 66c3-2.4 6-2.4 9 0s6 2.4 9 0" />
           <path d="M36 84c2.6-2 5.2-2 7.8 0" opacity={0.6} />
         </g>
       </pattern>
       <radialGradient id="atlas-sea-glow" cx="52%" cy="44%" r="72%">
-        <stop offset="0%" stopColor="#b6d2c6" />
+        <stop offset="0%" stopColor="#8fd8f7" />
         <stop offset="58%" stopColor={SEA} />
-        <stop offset="100%" stopColor="#82a89f" />
+        <stop offset="100%" stopColor="#35a8dd" />
       </radialGradient>
     </>
   );
 }
 
-/** Banho de cor + hachura por Casa. */
+/** Padrões auxiliares (reivindicável). */
 function FactionPatterns() {
   return (
     <>
@@ -253,7 +253,7 @@ function FactionPatterns() {
         </pattern>
       ))}
       <pattern id="atlas-claim" width={2.2} height={2.2} patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
-        <path d="M0 0v2.2" stroke="#8a6a3a" strokeWidth={0.32} opacity={0.42} />
+        <path d="M0 0v2.2" stroke="#f59e0b" strokeWidth={0.32} opacity={0.42} />
       </pattern>
       {/* Sem filtros SVG: sombra e brilho custam caro a cada quadro. */}
     </>
@@ -286,12 +286,12 @@ function CityCluster({
   const seed = hash(city.id);
   const s = scale * (capital ? 1.16 : 0.9 + (seed % 0.24));
   const buildings = capital ? 5 : 3;
-  const roofs = ['#a5613f', '#8e5a44', '#6f6a5c', '#9a6a45', '#7d5540'];
+  const roofs = ['#e4572e', '#c94f6d', '#5b8def', '#f2a03d', '#7c5cd6'];
   return (
     <g className={cx('atlas-city', capital && 'is-capital', selected && 'is-selected')} onClick={(event) => { event.stopPropagation(); onClick(); }}>
       <title>{`${cityLabel(city.name)} · ${Math.round(city.pop / 1000)} mil hab`}</title>
       {selected && <circle cx={x} cy={y} r={s * 13} className="atlas-city__ring" />}
-      <ellipse cx={x} cy={y + s * 1.4} rx={s * (capital ? 10 : 7)} ry={s * 2.4} fill="#3b3226" opacity={0.18} />
+      <ellipse cx={x} cy={y + s * 1.4} rx={s * (capital ? 10 : 7)} ry={s * 2.4} fill="#1e3a4c" opacity={0.18} />
       {Array.from({ length: buildings }).map((_, index) => {
         const offset = (index - (buildings - 1) / 2) * s * 4.2;
         const jitter = (hash(city.id + index) - 0.5) * s * 2;
@@ -301,10 +301,10 @@ function CityCluster({
         const py = y + (index % 2 === 0 ? 0 : s * 1.1);
         return (
           <g key={index}>
-            <rect x={px - width / 2} y={py - height} width={width} height={height} fill={index % 3 === 0 ? '#e0d2b2' : '#d3c3a2'} stroke={INK} strokeWidth={s * 0.16} />
+            <rect x={px - width / 2} y={py - height} width={width} height={height} fill={index % 3 === 0 ? '#ffffff' : '#fef3c7'} stroke={INK} strokeWidth={s * 0.16} />
             <path d={`M${px - width / 2 - s * 0.5} ${py - height} ${px} ${py - height - s * 2} ${px + width / 2 + s * 0.5} ${py - height}Z`} fill={roofs[(index + Math.floor(seed * 5)) % roofs.length]} stroke={INK} strokeWidth={s * 0.15} strokeLinejoin="round" />
             {index % 2 === 0 && (
-              <rect x={px - width * 0.18} y={py - height * 0.66} width={width * 0.22} height={height * 0.2} fill="#5f6f6a" opacity={0.75} />
+              <rect x={px - width * 0.18} y={py - height * 0.66} width={width * 0.22} height={height * 0.2} fill="#7dd3fc" opacity={0.75} />
             )}
             {index === 0 && capital && (
               <g className="atlas-flag">
@@ -339,13 +339,13 @@ interface Lane {
 
 /** Rotas em lon/lat, curvadas como arcos de navegação. */
 const LANES: Lane[] = [
-  { from: [-34, 40], to: [-8, 38], curve: -16, speed: 0.016, phase: 0.1, tone: '#f0e0bd' },
-  { from: [-72, 18], to: [-24, 32], curve: -10, speed: 0.013, phase: 0.62, tone: '#efe0bd' },
-  { from: [-14, 30], to: [14, 34], curve: 8, speed: 0.018, phase: 0.35, tone: '#e8d6b1' },
-  { from: [64, 12], to: [104, 6], curve: -12, speed: 0.014, phase: 0.8, tone: '#efe0bd' },
-  { from: [140, 34], to: [186, 40], curve: -14, speed: 0.012, phase: 0.2, tone: '#efe0bd' },
-  { from: [-120, 34], to: [-92, 8], curve: 12, speed: 0.015, phase: 0.52, tone: '#efe0bd' },
-  { from: [28, 44], to: [30, 34], curve: 6, speed: 0.024, phase: 0.75, tone: '#e8d6b1' },
+  { from: [-34, 40], to: [-8, 38], curve: -16, speed: 0.016, phase: 0.1, tone: '#ffffff' },
+  { from: [-72, 18], to: [-24, 32], curve: -10, speed: 0.013, phase: 0.62, tone: '#ffffff' },
+  { from: [-14, 30], to: [14, 34], curve: 8, speed: 0.018, phase: 0.35, tone: '#e0f2fe' },
+  { from: [64, 12], to: [104, 6], curve: -12, speed: 0.014, phase: 0.8, tone: '#ffffff' },
+  { from: [140, 34], to: [186, 40], curve: -14, speed: 0.012, phase: 0.2, tone: '#ffffff' },
+  { from: [-120, 34], to: [-92, 8], curve: 12, speed: 0.015, phase: 0.52, tone: '#ffffff' },
+  { from: [28, 44], to: [30, 34], curve: 6, speed: 0.024, phase: 0.75, tone: '#e0f2fe' },
 ];
 
 function SeaTraffic({ animate, k }: { animate: boolean; k: number }) {
@@ -420,11 +420,11 @@ function SeaTraffic({ animate, k }: { animate: boolean; k: number }) {
         const my = (y1 + y2) / 2 - Math.abs(lane.curve) * 0.6;
         return (
           <g key={index}>
-            <path d={`M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}`} className="atlas-route" fill="none" stroke="#4a7269" strokeOpacity={0.32} strokeWidth={0.5 / k} strokeDasharray={`${2.2 / k} ${2.6 / k}`} />
+            <path d={`M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}`} className="atlas-route" fill="none" stroke="#ffffff" strokeOpacity={0.32} strokeWidth={0.5 / k} strokeDasharray={`${2.2 / k} ${2.6 / k}`} />
             <g ref={(node) => { ships.current[index] = node; }} transform={restPosition(lane, k)} opacity={0.85}>
-              <path d="M-4.4 1.1h10.4l-2 3.2h-6.2Z" fill="#8a6a49" stroke={INK} strokeWidth={0.9} strokeLinejoin="round" />
+              <path d="M-4.4 1.1h10.4l-2 3.2h-6.2Z" fill="#b45309" stroke={INK} strokeWidth={0.9} strokeLinejoin="round" />
               <path d="M0.4 1.1v-6.4M0.4 -5.3c2.6 1 4.2 2.2 4.8 4.2-1.8.8-3.4.6-4.8-.2Z" fill={lane.tone} stroke={INK} strokeWidth={0.8} />
-              <path d="M-0.2 -5.3c-2.2.9-3.6 2-4.2 3.8 1.6.6 3 .4 4.2-.2Z" fill="#f2e6cd" stroke={INK} strokeWidth={0.7} />
+              <path d="M-0.2 -5.3c-2.2.9-3.6 2-4.2 3.8 1.6.6 3 .4 4.2-.2Z" fill="#ffffff" stroke={INK} strokeWidth={0.7} />
             </g>
           </g>
         );
@@ -445,7 +445,7 @@ const SEA_LABELS: Array<{ name: string; lon: number; lat: number; rotate: number
 function CompassRose() {
   return (
     <svg className="atlas-compass" viewBox="0 0 120 120" role="presentation" aria-hidden="true">
-      <circle cx="60" cy="60" r="46" fill="#efe2c4" stroke={INK} strokeWidth="2" />
+      <circle cx="60" cy="60" r="46" fill="#ffffff" stroke={INK} strokeWidth="2" />
       <circle cx="60" cy="60" r="41" fill="none" stroke={INK} strokeWidth="0.8" opacity="0.5" />
       <circle cx="60" cy="60" r="30" fill="none" stroke={INK} strokeWidth="0.6" opacity="0.3" strokeDasharray="2 4" />
       {Array.from({ length: 16 }).map((_, index) => {
@@ -464,11 +464,11 @@ function CompassRose() {
           />
         );
       })}
-      <path d="M60 14 66 54 60 60 54 54Z" fill="#b4553c" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
-      <path d="M60 106 54 66 60 60 66 66Z" fill="#e0d2b0" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
-      <path d="M14 60 54 54 60 60 54 66Z" fill="#e0d2b0" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
-      <path d="M106 60 66 66 60 60 66 54Z" fill="#c9a15a" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
-      <circle cx="60" cy="60" r="3.4" fill="#f6ecd4" stroke={INK} strokeWidth="1.2" />
+      <path d="M60 14 66 54 60 60 54 54Z" fill="#ef4444" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
+      <path d="M60 106 54 66 60 60 66 66Z" fill="#e2e8f0" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
+      <path d="M14 60 54 54 60 60 54 66Z" fill="#e2e8f0" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
+      <path d="M106 60 66 66 60 60 66 54Z" fill="#f59e0b" stroke={INK} strokeWidth="1" strokeLinejoin="round" />
+      <circle cx="60" cy="60" r="3.4" fill="#ffffff" stroke={INK} strokeWidth="1.2" />
       <text x="60" y="11" textAnchor="middle" className="atlas-compass__letter">N</text>
     </svg>
   );
@@ -520,7 +520,7 @@ function buildLand(
     terrain: [...terrain].map(([key, list]) => ({ key: key as TerrainKey, d: list.join(' ') })),
     tint: [...tint].map(([id, list]) => ({
       id,
-      color: FACTIONS[id as FactionId]?.color ?? '#8a8a8a',
+      color: FACTIONS[id as FactionId]?.color ?? '#94a3b8',
       d: list.join(' '),
       own: id === playerId,
     })),
@@ -977,7 +977,7 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
               transform={`rotate(${label.rotate} ${label.lon + 180} ${90 - label.lat})`}
               fontSize={label.size * unit}
               letterSpacing={0.3 * unit}
-              fill="#3f6a63"
+              fill="#ffffff"
               fillOpacity={0.55}
             >
               {label.name.toUpperCase()}
@@ -991,7 +991,7 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
             className="atlas-shore"
             d={land.borders}
             fill="none"
-            stroke="#e6d3ab"
+            stroke="#fde68a"
             strokeOpacity={0.95}
             strokeWidth={6}
             strokeLinejoin="round"
@@ -1005,26 +1005,17 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
             <path key={entry.key} data-terrain={entry.key} d={entry.d} fill={`url(#atlas-terrain-${entry.key})`} fillRule="evenodd" />
           ))}
           {land.tint.map((entry) => (
-            <path key={`tint-${entry.id}`} d={entry.d} fill={entry.color} fillOpacity={entry.own ? 0.4 : 0.26} fillRule="evenodd" />
+            <path key={`tint-${entry.id}`} d={entry.d} fill={entry.color} fillOpacity={entry.own ? 0.55 : 0.38} fillRule="evenodd" />
           ))}
-          {land.tint.map((entry) => (
-            <path
-              key={`hatch-${entry.id}`}
-              className="atlas-hatch"
-              d={entry.d}
-              fill={`url(#atlas-hatch-${entry.id})`}
-              fillRule="evenodd"
-              opacity={entry.own ? 0.7 : 0.32}
-            />
-          ))}
+
           {land.claim && (
-            <path className="atlas-claim" d={land.claim} fill="url(#atlas-claim)" fillRule="evenodd" opacity={0.8} />
+            <path className="atlas-claim" d={land.claim} fill="#f59e0b" fillRule="evenodd" opacity={0.22} />
           )}
           <path
             d={land.borders}
             fill="none"
-            stroke="#3f3323"
-            strokeOpacity={0.45}
+            stroke="#ffffff"
+            strokeOpacity={0.55}
             strokeWidth={0.9}
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
@@ -1079,9 +1070,9 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
               <path
                 key={province.id}
                 d={province.d}
-                fill={index % 2 === 0 ? '#f6ecd4' : '#e8d8b6'}
+                fill={index % 2 === 0 ? '#ffffff' : '#ffffff'}
                 fillOpacity={province.id === selectedProvinceId ? 0.4 : 0.16}
-                stroke="#3f3323"
+                stroke="#ffffff"
                 strokeWidth={0.8}
                 strokeDasharray="2.4 1.8"
                 strokeOpacity={0.55}
@@ -1104,11 +1095,11 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
             const y = 90 - city.lat;
             const selected = city.id === selectedCityId;
             const owner = tiles[city.countryId]?.owner;
-            const tone = owner ? FACTIONS[owner].color : '#7f8f86';
+            const tone = owner ? FACTIONS[owner].color : '#64748b';
             if (!showClusters) {
               return (
                 <g key={city.id} className={cx('atlas-pin', city.capital && 'is-capital', selected && 'is-selected')} onClick={(event) => { event.stopPropagation(); onSelectCity(city.id); }}>
-                  <circle cx={x} cy={y} r={(city.capital ? 1.1 : 0.8) * unit} fill={city.capital ? '#b4553c' : '#4a3f30'} stroke="#f6ecd4" strokeWidth={0.4 * unit} />
+                  <circle cx={x} cy={y} r={(city.capital ? 1.1 : 0.8) * unit} fill={city.capital ? '#ef4444' : '#334155'} stroke="#ffffff" strokeWidth={0.4 * unit} />
                   <title>{cityLabel(city.name)}</title>
                 </g>
               );
@@ -1140,8 +1131,8 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
                 y={90 - city.lat - (showClusters ? 9 : 4.2) * unit}
                 fontSize={(city.capital ? 4.1 : 3.5) * unit}
                 textAnchor="middle"
-                fill="#2f271c"
-                stroke="#f6ecd4"
+                fill="#0f2a3d"
+                stroke="#ffffff"
                 strokeWidth={0.9 * unit}
                 paintOrder="stroke"
                 strokeLinejoin="round"
@@ -1160,7 +1151,7 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
             <path
               d={paths[selectedCountryId]}
               fill="none"
-              stroke="#f6dca6"
+              stroke="#ffffff"
               strokeOpacity={0.85}
               strokeWidth={2.6}
               strokeLinejoin="round"
@@ -1169,7 +1160,7 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
             <path
               d={paths[selectedCountryId]}
               fill="none"
-              stroke="#7a4a1f"
+              stroke="#f59e0b"
               strokeOpacity={0.85}
               strokeWidth={1.1}
               strokeDasharray="3.2 2.4"
@@ -1181,7 +1172,6 @@ export const IllustratedAtlas = forwardRef<IllustratedAtlasHandle, IllustratedAt
 
         <SeaTraffic animate={!reducedMotion} k={view.k} />
       </svg>
-      <div className="atlas-paper" aria-hidden="true" />
       <CompassRose />
     </div>
   );

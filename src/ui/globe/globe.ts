@@ -46,13 +46,13 @@ export interface GlobeState {
 }
 
 const NEUTRAL: Record<string, string> = {
-  'Europa': '#6b878b',
-  'África': '#8a7c5a',
-  'Ásia': '#79806a',
-  'América do Norte': '#63807a',
-  'América do Sul': '#5f8273',
-  'Oceania': '#65808c',
-  'Outros': '#6a7883',
+  'Europa': '#66cc8a',
+  'África': '#e8c476',
+  'Ásia': '#8fd14f',
+  'América do Norte': '#5fbf77',
+  'América do Sul': '#3d9e57',
+  'Oceania': '#7ec850',
+  'Outros': '#94c973',
 };
 
 function latLonToVec3(lon: number, lat: number, radius: number, target = new THREE.Vector3()): THREE.Vector3 {
@@ -282,7 +282,7 @@ export class GlobeMap {
     this.callbacks = callbacks;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setClearColor(0x050b10, 1);
+    this.renderer.setClearColor(0x0b2a4a, 1);
     this.renderer.domElement.className = 'globe-webgl';
     this.renderer.domElement.setAttribute('aria-label', 'Globo tridimensional interativo');
     this.renderer.domElement.setAttribute('role', 'img');
@@ -318,14 +318,14 @@ export class GlobeMap {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({
-      color: 0x9fc3bd, size: 0.08, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true,
+      color: 0xbfdbfe, size: 0.08, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true,
     })));
 
-    const ambient = new THREE.AmbientLight(0xd9ece7, 1.65);
-    const hemisphere = new THREE.HemisphereLight(0xbfd8dd, 0x0a1519, 1.15);
-    const key = new THREE.DirectionalLight(0xfff0d6, 1.55);
+    const ambient = new THREE.AmbientLight(0xffffff, 1.9);
+    const hemisphere = new THREE.HemisphereLight(0xd6f0ff, 0x2e7d32, 1.2);
+    const key = new THREE.DirectionalLight(0xfff7e0, 1.7);
     key.position.set(4, 2.6, 3.2);
-    const rim = new THREE.DirectionalLight(0x63dcc3, 0.55);
+    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.6);
     rim.position.set(-4, -1.4, -3);
     this.scene.add(ambient, hemisphere, key, rim);
   }
@@ -333,7 +333,7 @@ export class GlobeMap {
   private buildOcean(): void {
     const ocean = new THREE.Mesh(
       new THREE.SphereGeometry(RADIUS - 0.002, 96, 96),
-      new THREE.MeshLambertMaterial({ color: 0x0a1c25, emissive: 0x031018, emissiveIntensity: 0.7 }),
+      new THREE.MeshLambertMaterial({ color: 0x2e9fd8, emissive: 0x1b7fb8, emissiveIntensity: 0.55 }),
     );
     this.scene.add(ocean);
 
@@ -354,7 +354,7 @@ export class GlobeMap {
           varying vec3 vNormal;
           void main() {
             float intensity = pow(0.72 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.6);
-            gl_FragColor = vec4(0.18, 0.62, 0.64, 1.0) * intensity;
+            gl_FragColor = vec4(0.3, 0.72, 0.95, 1.0) * intensity;
           }`,
       }),
     );
@@ -378,7 +378,7 @@ export class GlobeMap {
     const gridGeometry = new THREE.BufferGeometry();
     gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3));
     this.scene.add(new THREE.LineSegments(gridGeometry, new THREE.LineBasicMaterial({
-      color: 0x1d4750, transparent: true, opacity: 0.35, depthWrite: false,
+      color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false,
     })));
   }
 
@@ -490,7 +490,7 @@ export class GlobeMap {
     disposeObject(this.borderGroup);
     this.borderGroup.clear();
     if (!visible || !this.state) return;
-    const material = new THREE.LineBasicMaterial({ color: 0x061318, transparent: true, opacity: 0.55, depthWrite: false });
+    const material = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false });
     for (const [iso, mesh] of this.meshes) {
       const geometry = new THREE.BufferGeometry();
       const focused = iso === this.state.focusCountryId
@@ -515,7 +515,7 @@ export class GlobeMap {
     const geometry = new THREE.BufferGeometry();
     const lift = (focused ? PROVINCE_LIFT : COUNTRY_LIFT) + 0.0035;
     geometry.setAttribute('position', new THREE.BufferAttribute(ringSegments(shapes, RADIUS + lift), 3));
-    const material = new THREE.LineBasicMaterial({ color: 0xf4d79a, transparent: true, opacity: 0.95, depthWrite: false });
+    const material = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.95, depthWrite: false });
     this.selectedGroup.add(new THREE.LineSegments(geometry, material));
     this.highlightSelection();
   }

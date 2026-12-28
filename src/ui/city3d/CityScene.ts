@@ -27,46 +27,54 @@ export interface CitySceneCallbacks {
 }
 
 /**
- * Paleta de maquete: base clara e mate, asfalto neutro, verde natural e vidro
- * azulado. Tudo com contraste de valor suficiente para as quadras e avenidas
- * serem lidas à primeira vista — sem contornos escuros nem cores saturadas.
+ * Paleta de city-builder em escala de quarteirão (referência Capital Rift):
+ * chão urbano bege, asfalto escuro com calçada clara contornando cada quadra,
+ * verde só em parque/quintal, fachadas coloridas com vidro escuro legível e
+ * telhados vivos. A câmera mora perto: prédio grande na tela, rua larga.
  */
 const COLORS = {
-  ground: 0xc9c3b3,
-  groundHigh: 0xb6ae9c,
-  groundEdge: 0x8e9678,
-  park: 0x9db183,
-  parkDeep: 0x8ba070,
-  sand: 0xd8cfb4,
-  water: 0x89aab1,
-  asphalt: 0x9c988e,
-  avenue: 0x938f85,
-  sidewalk: 0xc4beb0,
-  kerb: 0xd6d0c2,
-  marking: 0xf0ebdd,
-  median: 0x94a37c,
-  skirting: 0xcfc7b6,
-  hq: 0xd8b46a,
+  // Chão urbano: quarteirão bege/cinza quente, calçada clara, asfalto escuro.
+  // Verde é parque e quintal pontual — nunca o fundo da cidade inteira.
+  block: 0xc2b294,
+  blockAlt: 0xae9c7c,
+  courtyard: 0xa9b98a,
+  sidewalk: 0xded3bd,
+  kerb: 0xf7f3ea,
+  asphalt: 0x66707f,
+  avenue: 0x59636f,
+  marking: 0xf8fafc,
+  median: 0x4c8a52,
+  park: 0x58b368,
+  parkDeep: 0x3e9455,
+  field: 0x9ccb6b,
+  fieldAlt: 0x7fb95c,
+  sand: 0xeed9a4,
+  water: 0x2f9fd8,
+  skirting: 0xb8b0a0,
+  hq: 0xf59e0b,
   interiorFloor: 0x2a2b28,
   interiorWall: 0x3c3f3a,
   wood: 0x6d5136,
 };
 
-/** Cores das fachadas por zona: betão, bege, branco e vidro azulado. */
+/** Cores das fachadas por zona: pastel e vivas, uma família por zona. */
 const ZONE_FACADES: Record<string, number[]> = {
-  centro: [0xf1eee6, 0xe7e2d6, 0xdad7cc, 0xd9dbd8, 0xcdd5d8],
-  residencial: [0xf3ecdd, 0xe8dfcd, 0xdccfba, 0xefe7da, 0xe2d6c3],
-  industrial: [0xdfe0da, 0xd3d6d0, 0xc9cfcb, 0xe6e5dd],
-  periferia: [0xece1cb, 0xe2d5bd, 0xd9cbb2, 0xf0e8d8],
+  centro: [0xeef2f7, 0xbfdbfe, 0xfcd34d, 0x7dd3fc, 0xf9a8d4, 0xcbd5e1],
+  residencial: [0xfff1e0, 0xfcd34d, 0xfb7185, 0x60a5fa, 0x4ade80, 0xfdba74, 0xf8fafc],
+  industrial: [0xe2e8f0, 0xfcd34d, 0x7dd3fc, 0xfca5a5, 0xcbd5e1],
+  periferia: [0xfef9c3, 0xfdbA74, 0xf9a8d4, 0xa7f3d0, 0xbfdbfe],
 };
 
 const ROOF_COLORS: Record<RoofKind, number[]> = {
-  gable: [0xa9735b, 0x9c6b54, 0xb17b62],
-  hip: [0x9c7f6a, 0x907763, 0xa98c75],
-  flat: [0x9b978e, 0x8f8c84, 0xa5a199],
-  saw: [0xa9ada7, 0x9ea49f, 0xb3b6b0],
-  crown: [0x8e9a9c, 0x98a3a5],
+  gable: [0xd9481f, 0xb83a5e, 0xe07b24, 0x3f6fd8, 0x2a9d8f],
+  hip: [0x6d4fc2, 0xd9481f, 0x1f8a70, 0xe07b24],
+  flat: [0x8d99ae, 0x6b7a90, 0xa8b6c4, 0xc2703d],
+  saw: [0x5bb8e8, 0x8d99ae, 0x7c8cf8],
+  crown: [0xd97706, 0x64748b, 0x475569],
 };
+
+/** Placas/toldos de comércio: cor saturada em faixa fina na fachada. */
+const SIGN_COLORS = [0xef4444, 0xf59e0b, 0x10b981, 0x3b82f6, 0xec4899, 0x8b5cf6, 0x14b8a6];
 
 /** Tipologias reutilizáveis: poucos modelos, variação por escala e cor. */
 type FacadeKind = 'grid' | 'ribbon' | 'housing';
@@ -87,8 +95,8 @@ interface BuildingModel {
 
 /* ── Geometria utilitária (metres, sem texturas fora das fachadas) ──────── */
 
-const TILE_W = 7.2;
-const TILE_H = 3.6;
+const TILE_W = 6;
+const TILE_H = 3.2;
 
 /** Quatro paredes com UV em metros: cada tile é uma janela de 7,2 × 3,6 m. */
 function wallBox(w: number, h: number, d: number, y0 = 0): THREE.BufferGeometry {
@@ -337,10 +345,11 @@ function paintGeometry(geometry: THREE.BufferGeometry, color: THREE.Color): void
 
 /** Dimensões finais do volume: a escala é limitada para o modelo não deformar. */
 function buildingDimensions(building: CityBuilding, model: BuildingModel) {
+  const low = building.h < 30;
   return {
-    w: model.w * THREE.MathUtils.clamp(building.w / model.w, 0.76, 1.32),
-    h: model.h * THREE.MathUtils.clamp(building.h / model.h, 0.74, 1.36),
-    d: model.d * THREE.MathUtils.clamp(building.d / model.d, 0.76, 1.32),
+    w: model.w * THREE.MathUtils.clamp(building.w / model.w, 0.8, 1.38) * 1.1,
+    h: Math.min(152, model.h * THREE.MathUtils.clamp(building.h / model.h, 0.78, 1.4) * (low ? 1.28 : 1.05)),
+    d: model.d * THREE.MathUtils.clamp(building.d / model.d, 0.8, 1.38) * 1.1,
   };
 }
 
@@ -452,7 +461,7 @@ function disposeObject(object: THREE.Object3D): void {
   });
 }
 
-/** Fundo discreto: névoa clara em cima, horizonte quente — a cidade é o assunto. */
+/** Céu claro: azul vivo em cima, horizonte esverdeado — a cidade é o assunto. */
 function skyTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
@@ -460,11 +469,11 @@ function skyTexture(): THREE.CanvasTexture {
   const context = canvas.getContext('2d');
   if (context) {
     const gradient = context.createLinearGradient(0, 0, 0, 256);
-    gradient.addColorStop(0, '#c3cbca');
-    gradient.addColorStop(0.42, '#cfd3cc');
-    gradient.addColorStop(0.62, '#dcd8ca');
-    gradient.addColorStop(0.78, '#d6d3c6');
-    gradient.addColorStop(1, '#c8c9bd');
+    gradient.addColorStop(0, '#6ec1f5');
+    gradient.addColorStop(0.42, '#a5dcf9');
+    gradient.addColorStop(0.62, '#cdeffb');
+    gradient.addColorStop(0.78, '#e8f4f8');
+    gradient.addColorStop(1, '#f3ead8');
     context.fillStyle = gradient;
     context.fillRect(0, 0, 4, 256);
   }
@@ -486,21 +495,27 @@ function windowTexture(): THREE.CanvasTexture {
   if (context) {
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, 128, 64);
-    for (let row = 0; row < 1; row += 1) {
-      for (let col = 0; col < 2; col += 1) {
-        const x = col * 64 + 14;
-        const y = row * 64 + 12;
-        context.fillStyle = '#8fa9b3';
-        context.fillRect(x, y, 36, 32);
-        context.fillStyle = 'rgba(255,255,255,0.55)';
-        context.fillRect(x, y + 14, 36, 2);
-        context.fillStyle = 'rgba(60,72,78,0.18)';
-        context.fillRect(x, y + 32, 36, 3);
-      }
+    for (let col = 0; col < 2; col += 1) {
+      const x = col * 64 + 12;
+      // Moldura escura + vidro azul profundo com reflexo diagonal.
+      context.fillStyle = '#334155';
+      context.fillRect(x - 3, 7, 46, 42);
+      context.fillStyle = '#1e5f86';
+      context.fillRect(x, 10, 40, 36);
+      context.fillStyle = 'rgba(186,230,253,0.85)';
+      context.beginPath();
+      context.moveTo(x + 4, 46);
+      context.lineTo(x + 22, 10);
+      context.lineTo(x + 32, 10);
+      context.lineTo(x + 14, 46);
+      context.closePath();
+      context.fill();
+      context.fillStyle = 'rgba(15,23,42,0.35)';
+      context.fillRect(x, 26, 40, 3);
     }
-    context.fillStyle = 'rgba(120,118,110,0.14)';
+    context.fillStyle = 'rgba(100,116,139,0.35)';
+    context.fillRect(0, 54, 128, 5);
     context.fillRect(0, 0, 128, 4);
-    context.fillRect(0, 60, 128, 4);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
@@ -510,23 +525,29 @@ function windowTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/** Faixa de vidro contínua: torres com pele de cortina, luz uniforme. */
+/** Pele de vidro de torre: faixa contínua escura com montantes claros. */
 function ribbonTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
+  canvas.width = 128;
   canvas.height = 64;
   const context = canvas.getContext('2d');
   if (context) {
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, 64, 64);
-    context.fillStyle = '#8ba7b2';
-    context.fillRect(0, 16, 64, 26);
-    context.fillStyle = 'rgba(255,255,255,0.5)';
-    context.fillRect(0, 29, 64, 2);
-    context.fillStyle = 'rgba(255,255,255,0.32)';
-    for (let col = 0; col < 4; col += 1) context.fillRect(col * 16 + 15, 16, 2, 26);
-    context.fillStyle = 'rgba(110,108,100,0.16)';
-    context.fillRect(0, 42, 64, 3);
+    context.fillStyle = '#f1f5f9';
+    context.fillRect(0, 0, 128, 64);
+    context.fillStyle = '#155e86';
+    context.fillRect(0, 10, 128, 38);
+    context.fillStyle = 'rgba(186,230,253,0.75)';
+    context.beginPath();
+    context.moveTo(18, 48);
+    context.lineTo(52, 10);
+    context.lineTo(70, 10);
+    context.lineTo(36, 48);
+    context.closePath();
+    context.fill();
+    context.fillStyle = 'rgba(248,250,252,0.9)';
+    for (let col = 0; col <= 4; col += 1) context.fillRect(col * 32 - 2, 10, 4, 38);
+    context.fillStyle = 'rgba(100,116,139,0.4)';
+    context.fillRect(0, 48, 128, 5);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
@@ -536,7 +557,7 @@ function ribbonTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/** Habitação: janelas pequenas, peitoril e faixa de varanda. */
+/** Habitação: janela com moldura, veneziana colorida e peitoril. */
 function housingTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
@@ -545,17 +566,21 @@ function housingTexture(): THREE.CanvasTexture {
   if (context) {
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, 128, 64);
-    for (let col = 0; col < 4; col += 1) {
-      const x = col * 32 + 8;
-      context.fillStyle = '#93a9ad';
-      context.fillRect(x, 14, 16, 20);
-      context.fillStyle = 'rgba(255,255,255,0.7)';
-      context.fillRect(x, 23, 16, 2);
-      context.fillStyle = 'rgba(120,116,106,0.2)';
-      context.fillRect(x - 2, 34, 20, 3);
+    for (let col = 0; col < 3; col += 1) {
+      const x = col * 42 + 10;
+      context.fillStyle = '#475569';
+      context.fillRect(x - 3, 9, 28, 38);
+      context.fillStyle = '#256d96';
+      context.fillRect(x, 12, 22, 32);
+      context.fillStyle = 'rgba(224,242,254,0.9)';
+      context.fillRect(x + 3, 12, 6, 32);
+      context.fillStyle = 'rgba(15,23,42,0.4)';
+      context.fillRect(x + 10, 12, 2, 32);
+      context.fillStyle = 'rgba(100,116,139,0.45)';
+      context.fillRect(x - 5, 47, 32, 4);
     }
-    context.fillStyle = 'rgba(130,126,116,0.16)';
-    context.fillRect(0, 52, 128, 4);
+    context.fillStyle = 'rgba(120,113,108,0.3)';
+    context.fillRect(0, 56, 128, 4);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
@@ -600,15 +625,15 @@ interface HqMaquette {
 }
 
 const HQ_MAQUETTE: HqMaquette[] = [
-  { height: 14, base: 0.62, baseH: 1, tiers: [], crown: 'band', pad: false, flags: 0, gardens: 2 },
-  { height: 34, base: 0.72, baseH: 0.3, tiers: [{ width: 0.46, from: 0.26, to: 1 }], crown: 'band', pad: false, flags: 3, gardens: 4 },
+  { height: 54, base: 0.86, baseH: 1, tiers: [], crown: 'band', pad: false, flags: 3, gardens: 3 },
+  { height: 46, base: 0.76, baseH: 0.3, tiers: [{ width: 0.46, from: 0.26, to: 1 }], crown: 'band', pad: false, flags: 3, gardens: 4 },
   {
-    height: 66, base: 0.76, baseH: 0.21,
+    height: 76, base: 0.8, baseH: 0.21,
     tiers: [{ width: 0.5, from: 0.18, to: 0.76 }, { width: 0.37, from: 0.73, to: 1 }],
     crown: 'ring', pad: true, flags: 3, gardens: 5,
   },
   {
-    height: 98, base: 0.8, baseH: 0.17,
+    height: 108, base: 0.84, baseH: 0.17,
     tiers: [
       { width: 0.52, from: 0.14, to: 0.62 },
       { width: 0.42, from: 0.59, to: 0.86 },
@@ -617,6 +642,47 @@ const HQ_MAQUETTE: HqMaquette[] = [
     crown: 'spire', pad: true, flags: 5, gardens: 6,
   },
 ];
+
+
+/** Etiqueta flutuante com texto: sede e lotes se acham de qualquer ângulo. */
+function labelSprite(text: string, accent: string, scale = 1): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (context) {
+    const radius = 34;
+    context.beginPath();
+    context.roundRect(66, 14, 380, 72, radius);
+    context.fillStyle = 'rgba(10,24,38,0.92)';
+    context.fill();
+    context.lineWidth = 5;
+    context.strokeStyle = accent;
+    context.stroke();
+    context.beginPath();
+    context.moveTo(238, 86);
+    context.lineTo(274, 86);
+    context.lineTo(256, 116);
+    context.closePath();
+    context.fillStyle = accent;
+    context.fill();
+    context.fillStyle = '#ffffff';
+    context.font = '700 40px Inter, system-ui, sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, 256, 52);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+  }));
+  sprite.scale.set(118 * scale, 29.5 * scale, 1);
+  sprite.renderOrder = 20;
+  return sprite;
+}
 
 export class CityScene {
   private container: HTMLElement;
@@ -630,6 +696,7 @@ export class CityScene {
   private world = new THREE.Group();
   private cityGroup = new THREE.Group();
   private plotGroup = new THREE.Group();
+  private plotInfillGroup = new THREE.Group();
   private interiorGroup = new THREE.Group();
   private hqGroup = new THREE.Group();
   private dollhouseGroup = new THREE.Group();
@@ -637,11 +704,11 @@ export class CityScene {
   private dollhouseFloor = 1;
   private dollhouseBase = 0;
   private sun: THREE.DirectionalLight;
-  private fog = new THREE.Fog(0xcfd0c1, 2800, 11000);
+  private fog = new THREE.Fog(0xd8eef7, 1500, 4200);
 
   private target = new THREE.Vector3(0, 0, 0);
-  private spherical = { radius: 3100, theta: -0.9, phi: 0.8 };
-  private goal = { radius: 3100, theta: -0.9, phi: 0.8 };
+  private spherical = { radius: 980, theta: -0.9, phi: 0.86 };
+  private goal = { radius: 980, theta: -0.9, phi: 0.86 };
   private lodTick = 0;
 
   private dragging = false;
@@ -698,10 +765,10 @@ export class CityScene {
     container.appendChild(this.renderer.domElement);
 
     this.scene.fog = this.fog;
-    this.camera = new THREE.PerspectiveCamera(46, 1, 0.6, 16000);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.6, 9000);
     this.scene.background = skyTexture();
     this.scene.add(this.world);
-    this.world.add(this.cityGroup, this.plotGroup, this.hqGroup, this.interiorGroup, this.dollhouseGroup);
+    this.world.add(this.cityGroup, this.plotGroup, this.plotInfillGroup, this.hqGroup, this.interiorGroup, this.dollhouseGroup);
     this.dollhouseGroup.visible = false;
     this.sun = this.buildLights();
     this.bind();
@@ -714,20 +781,20 @@ export class CityScene {
   private buildLights(): THREE.DirectionalLight {
     // Luz global equilibrada: céu claro, sol alto e suave, preenchimento frio do
     // lado oposto. Exposição única para fachadas claras sem estourar o branco.
-    this.scene.add(new THREE.HemisphereLight(0xe4ecec, 0x9d9a86, 0.55));
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.2));
-    const fill = new THREE.DirectionalLight(0xbcd2dd, 0.24);
+    this.scene.add(new THREE.HemisphereLight(0xe0f2fe, 0xcabfa8, 0.8));
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const fill = new THREE.DirectionalLight(0xbae6fd, 0.35);
     fill.position.set(1500, 900, -1200);
     this.scene.add(fill);
-    const sun = new THREE.DirectionalLight(0xfff2dc, 1.6);
+    const sun = new THREE.DirectionalLight(0xfff7e0, 1.9);
     sun.position.set(-820, 1500, 560);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1536, 1536);
     const camera = sun.shadow.camera as THREE.OrthographicCamera;
-    camera.left = -2300;
-    camera.right = 2300;
-    camera.top = 2300;
-    camera.bottom = -2300;
+    camera.left = -950;
+    camera.right = 950;
+    camera.top = 950;
+    camera.bottom = -950;
     camera.near = 200;
     camera.far = 8000;
     camera.updateProjectionMatrix();
@@ -759,15 +826,15 @@ export class CityScene {
       },
       roof: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0 }),
       accent: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25 }),
-      coarse: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }),
-      sidewalk: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0 }),
-      asphalt: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }),
-      marking: new THREE.MeshBasicMaterial({ vertexColors: true }),
-      median: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0 }),
+      coarse: new THREE.MeshStandardMaterial({ map: grid, vertexColors: true, roughness: 0.92, metalness: 0 }),
+      sidewalk: new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.98, metalness: 0 }),
+      asphalt: new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 }),
+      marking: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      median: new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.98, metalness: 0 }),
       ground: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
       skirt: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide }),
       water: new THREE.MeshStandardMaterial({ color: COLORS.water, roughness: 0.42, metalness: 0.04 }),
-      trunk: new THREE.MeshStandardMaterial({ color: 0x7d6b52, roughness: 0.95 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.95 }),
       leaf: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 }),
     };
   }
@@ -778,6 +845,16 @@ export class CityScene {
     this.resetView();
   }
 
+  /**
+   * Altura visual: o relevo real é comprimido para a cidade assentar como
+   * city-builder (rua plana, quarteirão legível) sem apagar a costa.
+   */
+  private visualHeight(plan: CityPlan, x: number, z: number): number {
+    const raw = sampleHeight(plan, x, z);
+    if (raw < 0) return -1.6;
+    return Math.min(5, Math.max(0, (raw - 7) * 0.04));
+  }
+
   /** Altura de apoio: o ponto mais baixo do lote, para nada flutuar no declive. */
   private baseHeight(plan: CityPlan, building: CityBuilding): number {
     const cos = Math.cos(building.rot);
@@ -786,9 +863,9 @@ export class CityScene {
     for (const [u, v] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] as Array<[number, number]>) {
       const x = building.x + u * building.w * 0.5 * cos - v * building.d * 0.5 * sin;
       const z = building.y + u * building.w * 0.5 * sin + v * building.d * 0.5 * cos;
-      min = Math.min(min, sampleHeight(plan, x, z));
+      min = Math.min(min, this.visualHeight(plan, x, z));
     }
-    return min - 2.2 + 0.05;
+    return min - 0.35;
   }
 
   private disposeMaterials(): void {
@@ -808,6 +885,8 @@ export class CityScene {
     this.cityGroup.clear();
     disposeObject(this.hqGroup);
     this.hqGroup.clear();
+    disposeObject(this.plotInfillGroup);
+    this.plotInfillGroup.clear();
     this.clearDollhouse();
     this.chunks.clear();
     this.disposeMaterials();
@@ -817,43 +896,81 @@ export class CityScene {
     this.buildRoads(plan, this.materials);
     this.buildBuildings(plan, this.materials);
     this.buildTrees(plan, this.materials);
+    this.buildStreetLife(plan);
     this.buildPlots(plan);
   }
 
   // ── Terreno ──────────────────────────────────────────────────────────────
   private buildTerrain(plan: CityPlan, materials: CityMaterials): void {
-    const segments = 190;
+    // Distância (em células) até a rua mais próxima: pinta a calçada na borda
+    // de cada quarteirão e deixa o miolo como pátio/quintal.
+    const roadDist = new Int16Array(plan.cells * plan.cells).fill(99);
+    const queue: number[] = [];
+    for (let index = 0; index < plan.road.length; index += 1) {
+      if (plan.road[index]) { roadDist[index] = 0; queue.push(index); }
+    }
+    for (let head = 0; head < queue.length; head += 1) {
+      const index = queue[head];
+      const i = index % plan.cells;
+      const j = Math.floor(index / plan.cells);
+      const next = roadDist[index] + 1;
+      if (next > 6) continue;
+      const neighbours = [i > 0 ? index - 1 : -1, i < plan.cells - 1 ? index + 1 : -1,
+        j > 0 ? index - plan.cells : -1, j < plan.cells - 1 ? index + plan.cells : -1];
+      for (const other of neighbours) {
+        if (other >= 0 && roadDist[other] > next) { roadDist[other] = next; queue.push(other); }
+      }
+    }
+    const hash = (x: number, z: number) => {
+      const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+
+    const segments = 272;
     const geometry = new THREE.PlaneGeometry(plan.size, plan.size, segments, segments);
     geometry.rotateX(-Math.PI / 2);
     const position = geometry.getAttribute('position') as THREE.BufferAttribute;
     const colors = new Float32Array(position.count * 3);
     const half = plan.size / 2;
-    const groundLow = new THREE.Color(COLORS.ground);
-    const groundHigh = new THREE.Color(COLORS.groundHigh);
-    const edge = new THREE.Color(COLORS.groundEdge);
+    const block = new THREE.Color(COLORS.block);
+    const blockAlt = new THREE.Color(COLORS.blockAlt);
+    const courtyard = new THREE.Color(COLORS.courtyard);
+    const walk = new THREE.Color(COLORS.sidewalk);
     const park = new THREE.Color(COLORS.park);
     const parkDeep = new THREE.Color(COLORS.parkDeep);
+    const field = new THREE.Color(COLORS.field);
+    const fieldAlt = new THREE.Color(COLORS.fieldAlt);
     const sand = new THREE.Color(COLORS.sand);
     const tint = new THREE.Color();
     for (let index = 0; index < position.count; index += 1) {
       const x = position.getX(index);
       const z = position.getZ(index);
-      const height = sampleHeight(plan, x, z);
-      position.setY(index, height - 2.2);
+      const height = this.visualHeight(plan, x, z);
+      position.setY(index, height);
       const cellX = Math.max(0, Math.min(CITY_CELLS - 1, Math.floor((x + half) / plan.cell)));
       const cellY = Math.max(0, Math.min(CITY_CELLS - 1, Math.floor((z + half) / plan.cell)));
       const cell = cellY * CITY_CELLS + cellX;
+      const rim = Math.max(Math.abs(x), Math.abs(z)) / half;
       if (plan.water[cell]) {
         tint.copy(sand);
       } else if (plan.park[cell]) {
-        const mix = 0.5 + 0.5 * Math.sin(x * 0.011) * Math.cos(z * 0.009);
-        tint.copy(park).lerp(parkDeep, mix * 0.75);
+        // Parque com listras de corte de grama.
+        const stripe = Math.sin((x + z) * 0.055) > 0 ? 0.25 : 0.75;
+        tint.copy(park).lerp(parkDeep, stripe * 0.55);
+      } else if (rim > 0.86) {
+        // Periferia rural: talhões de campo, não gramado uniforme.
+        const plot = hash(Math.floor(x / 260), Math.floor(z / 260));
+        tint.copy(field).lerp(fieldAlt, plot);
+        if (roadDist[cell] <= 1) tint.copy(walk);
       } else {
-        const high = Math.min(1, Math.max(0, (height - 12) / 120));
-        tint.copy(groundLow).lerp(groundHigh, high * 0.7);
-        // Cinturão verde: o limite do recorte vira terreno natural, não uma borda.
-        const rim = Math.max(Math.abs(x), Math.abs(z)) / half;
-        if (rim > 0.78) tint.lerp(edge, Math.min(1, (rim - 0.78) / 0.2));
+        // Quarteirão: borda de calçada clara, miolo bege com quintais verdes.
+        const variation = hash(Math.floor(x / 150), Math.floor(z / 150));
+        tint.copy(block).lerp(blockAlt, variation * 0.8);
+        if (roadDist[cell] >= 3 && hash(Math.floor(x / 90), Math.floor(z / 90)) > 0.62) {
+          tint.lerp(courtyard, 0.55);
+        }
+        if (roadDist[cell] <= 1) tint.copy(walk);
+        else if (roadDist[cell] === 2) tint.lerp(walk, 0.45);
       }
       colors[index * 3] = tint.r;
       colors[index * 3 + 1] = tint.g;
@@ -864,41 +981,6 @@ export class CityScene {
     const ground = new THREE.Mesh(geometry, materials.ground);
     ground.receiveShadow = true;
     this.cityGroup.add(ground);
-
-    // Saia do bloco de maquete: o terreno tem espessura, não é uma folha solta.
-    const positions: number[] = [];
-    const skirtColors: number[] = [];
-    const skirt = new THREE.Color(COLORS.skirting);
-    const steps = 48;
-    const pushSkirt = (ax: number, az: number, bx: number, bz: number) => {
-      const ay = sampleHeight(plan, ax, az) - 2.2;
-      const by = sampleHeight(plan, bx, bz) - 2.2;
-      positions.push(ax, ay, az, bx, by, bz, bx, -26, bz, ax, -26, az);
-      const top = 1;
-      const bottom = 0.82;
-      for (const shade of [top, top, bottom, bottom]) {
-        skirtColors.push(skirt.r * shade, skirt.g * shade, skirt.b * shade);
-      }
-    };
-    for (let step = 0; step < steps; step += 1) {
-      const t0 = (step / steps) * plan.size - half;
-      const t1 = ((step + 1) / steps) * plan.size - half;
-      pushSkirt(t0, -half, t1, -half);
-      pushSkirt(t1, half, t0, half);
-      pushSkirt(-half, t1, -half, t0);
-      pushSkirt(half, t0, half, t1);
-    }
-    const skirtGeometry = new THREE.BufferGeometry();
-    skirtGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    skirtGeometry.setAttribute('color', new THREE.Float32BufferAttribute(skirtColors, 3));
-    // Converte a fita em triângulos (cada quadrilátero tem 4 vértices).
-    const indices: number[] = [];
-    for (let base = 0; base < positions.length / 3; base += 4) {
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-    skirtGeometry.setIndex(indices);
-    skirtGeometry.computeVertexNormals();
-    this.cityGroup.add(new THREE.Mesh(skirtGeometry, materials.skirt));
   }
 
   private buildWater(plan: CityPlan, materials: CityMaterials): void {
@@ -908,7 +990,7 @@ export class CityScene {
       materials.water,
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.y = -0.7;
+    water.position.y = -0.55;
     water.receiveShadow = false;
     this.cityGroup.add(water);
   }
@@ -939,45 +1021,74 @@ export class CityScene {
       const length = Math.hypot(dx, dz) || 1;
       const nx = -dz / length;
       const nz = dx / length;
-      const ay = sampleHeight(plan, ax, az) - 2.2 + lift;
-      const by = sampleHeight(plan, bx, bz) - 2.2 + lift;
-      target.push(
-        ax + nx * half, ay, az + nz * half,
-        ax - nx * half, ay, az - nz * half,
-        bx + nx * half, by, bz + nz * half,
-        bx - nx * half, by, bz - nz * half,
-      );
-      for (let index = 0; index < 4; index += 1) colors.push(color.r, color.g, color.b);
+      const steps = Math.max(1, Math.ceil(length / 26));
+      for (let step = 0; step < steps; step += 1) {
+        const t0 = step / steps;
+        const t1 = (step + 1) / steps;
+        const x0 = ax + dx * t0;
+        const z0 = az + dz * t0;
+        const x1 = ax + dx * t1;
+        const z1 = az + dz * t1;
+        const y0 = this.visualHeight(plan, x0, z0) + lift;
+        const y1 = this.visualHeight(plan, x1, z1) + lift;
+        target.push(
+          x0 + nx * half, y0, z0 + nz * half,
+          x0 - nx * half, y0, z0 - nz * half,
+          x1 + nx * half, y1, z1 + nz * half,
+          x1 - nx * half, y1, z1 - nz * half,
+        );
+        for (let index = 0; index < 4; index += 1) colors.push(color.r, color.g, color.b);
+      }
     };
 
     for (const road of plan.roads) {
       const wide = road.kind === 'arterial' || road.kind === 'anel';
       const halfWidth = road.width / 2;
-      const walkWidth = wide ? 6.4 : 3.6;
+      const walkWidth = wide ? 7.5 : 5;
       tint.copy(wide ? avenue : local);
       if (road.kind === 'anel') tint.offsetHSL(0, 0, -0.02);
+      let travelled = 0;
       for (let index = 0; index < road.pts.length - 1; index += 1) {
         const [x1, z1] = road.pts[index];
         const [x2, z2] = road.pts[index + 1];
-        // Calçada larga, guia clara e asfalto por cima: hierarquia sem contorno.
-        quad(pavementPos, pavementCol, x1, z1, x2, z2, halfWidth + walkWidth, 0.14, walk);
-        quad(pavementPos, pavementCol, x1, z1, x2, z2, halfWidth + 1.1, 0.32, kerb);
-        quad(pavementPos, pavementCol, x1, z1, x2, z2, halfWidth, 0.44, tint);
-        if (!wide) continue;
         const length = Math.hypot(x2 - x1, z2 - z1);
-        const dashes = Math.max(1, Math.floor(length / 15));
+        // Calçada clara contornando o quarteirão, guia e asfalto escuro.
+        quad(pavementPos, pavementCol, x1, z1, x2, z2, halfWidth + walkWidth, 0.85, walk);
+        quad(pavementPos, pavementCol, x1, z1, x2, z2, halfWidth + 1.2, 1.02, kerb);
+        quad(pavementPos, pavementCol, x1, z1, x2, z2, halfWidth, 1.16, tint);
+        // Faixa central tracejada em toda rua; avenida ganha canteiro.
+        const dashes = Math.max(1, Math.floor(length / 16));
         for (let dash = 0; dash < dashes; dash += 1) {
-          const t0 = (dash + 0.18) / dashes;
-          const t1 = (dash + 0.66) / dashes;
+          const t0 = (dash + 0.2) / dashes;
+          const t1 = (dash + 0.68) / dashes;
           quad(
             markingPos, markingCol,
             x1 + (x2 - x1) * t0, z1 + (z2 - z1) * t0,
             x1 + (x2 - x1) * t1, z1 + (z2 - z1) * t1,
-            0.34, 0.5, marking,
+            wide ? 0.45 : 0.35, 1.24, marking,
           );
         }
-        if (road.width >= 26) {
-          quad(medianPos, medianCol, x1, z1, x2, z2, 2.2, 0.52, median);
+        if (wide && road.width >= 40) {
+          quad(medianPos, medianCol, x1, z1, x2, z2, 2.2, 1.22, median);
+        }
+        // Faixa de pedestre a cada ~170 m nas avenidas e anéis.
+        travelled += length;
+        if (wide && travelled > 170 && length > 8) {
+          travelled = 0;
+          const dx = (x2 - x1) / length;
+          const dz = (z2 - z1) / length;
+          const nx = -dz;
+          const nz = dx;
+          for (let stripe = -3; stripe <= 3; stripe += 1) {
+            const cx = x2 + nx * stripe * (halfWidth / 3.6);
+            const cz = z2 + nz * stripe * (halfWidth / 3.6);
+            quad(
+              markingPos, markingCol,
+              cx - dx * 2.6, cz - dz * 2.6,
+              cx + dx * 2.6, cz + dz * 2.6,
+              1.1, 1.25, marking,
+            );
+          }
         }
       }
     }
@@ -993,11 +1104,26 @@ export class CityScene {
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       const indices: number[] = [];
+      // Vértices do quad: início+n, início−n, fim+n, fim−n. A diagonal certa
+      // é 0–3; com 0–2 um triângulo nasce invertido e some (dentes na rua).
+      // A ordem é escolhida por quad para a face ficar virada para cima:
+      // sem isso, metade das vias nasce de costas e a luz a deixa preta.
       for (let base = 0; base < positions.length / 3; base += 4) {
-        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        const ax = positions[base * 3];
+        const az = positions[base * 3 + 2];
+        const bx = positions[(base + 1) * 3];
+        const bz = positions[(base + 1) * 3 + 2];
+        const dx = positions[(base + 3) * 3];
+        const dz = positions[(base + 3) * 3 + 2];
+        const crossY = (bz - az) * (dx - ax) - (bx - ax) * (dz - az);
+        if (crossY > 0) indices.push(base, base + 1, base + 3, base, base + 3, base + 2);
+        else indices.push(base, base + 3, base + 1, base, base + 2, base + 3);
       }
       geometry.setIndex(indices);
-      geometry.computeVertexNormals();
+      // Normal sempre para cima: a direção do traçado não pode escurecer a via.
+      const normals = new Float32Array(positions.length);
+      for (let index = 0; index < positions.length / 3; index += 1) normals[index * 3 + 1] = 1;
+      geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = shadows;
       mesh.castShadow = false;
@@ -1015,26 +1141,26 @@ export class CityScene {
   // ── Árvores ──────────────────────────────────────────────────────────────
   private buildTrees(plan: CityPlan, materials: CityMaterials): void {
     if (!plan.trees.length) return;
-    const trunkGeometry = new THREE.CylinderGeometry(0.34, 0.5, 2.6, 5);
-    trunkGeometry.translate(0, 1.3, 0);
+    const trunkGeometry = new THREE.CylinderGeometry(0.42, 0.62, 3.6, 6);
+    trunkGeometry.translate(0, 1.8, 0);
     const leafGeometry = new THREE.IcosahedronGeometry(1, 0);
     leafGeometry.translate(0, 1, 0);
     const trunks = new THREE.InstancedMesh(trunkGeometry, materials.trunk, plan.trees.length);
     const leaves = new THREE.InstancedMesh(leafGeometry, materials.leaf, plan.trees.length);
-    leaves.castShadow = true;
+    leaves.castShadow = false;
     leaves.receiveShadow = true;
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
     const quaternion = new THREE.Quaternion();
     const scale = new THREE.Vector3();
     const color = new THREE.Color();
-    const palette = [0x7f9a6c, 0x8ba777, 0x73905f, 0x94ab7c];
+    const palette = [0x2f9e44, 0x51b86a, 0x1f7a3d, 0x74c69d, 0x95d169];
     plan.trees.forEach((tree, index) => {
-      const base = sampleHeight(plan, tree.x, tree.y) - 2.2 + 0.1;
+      const base = this.visualHeight(plan, tree.x, tree.y) + 0.1;
       position.set(tree.x, base, tree.y);
       quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (tree.x * 0.07 + tree.y * 0.11) % (Math.PI * 2));
-      const crown = tree.s * 0.62;
-      scale.set(crown, tree.s * 0.94, crown);
+      const crown = tree.s * 0.78;
+      scale.set(crown, tree.s * 1.02, crown);
       matrix.compose(position, quaternion, scale);
       leaves.setMatrixAt(index, matrix);
       leaves.setColorAt(index, color.setHex(palette[Math.abs(Math.round(tree.x * 3 + tree.y * 5)) % palette.length]));
@@ -1048,13 +1174,121 @@ export class CityScene {
     this.cityGroup.add(trunks, leaves);
   }
 
+
+  // ── Vida na rua: carros e postes instanciados ─────────────────────────────
+  private buildStreetLife(plan: CityPlan): void {
+    const hash = (x: number, z: number) => {
+      const v = Math.sin(x * 91.7 + z * 157.3) * 24634.63;
+      return v - Math.floor(v);
+    };
+    interface Spot { x: number; z: number; angle: number; tone: number }
+    const cars: Spot[] = [];
+    const lamps: Spot[] = [];
+    for (const road of plan.roads) {
+      const wide = road.kind === 'arterial' || road.kind === 'anel';
+      let travelled = hash(road.pts[0][0], road.pts[0][1]) * 60;
+      for (let index = 0; index < road.pts.length - 1; index += 1) {
+        const [x1, z1] = road.pts[index];
+        const [x2, z2] = road.pts[index + 1];
+        const length = Math.hypot(x2 - x1, z2 - z1);
+        if (length < 6) continue;
+        const dx = (x2 - x1) / length;
+        const dz = (z2 - z1) / length;
+        const angle = Math.atan2(dx, dz);
+        // Carros nas duas faixas, espaçamento irregular determinístico.
+        for (let d = travelled; d < length; d += 95 + hash(x1 + d, z1) * 130) {
+          const side = hash(x1 + d * 3, z1 + d) > 0.5 ? 1 : -1;
+          const lane = (road.width / 4) * side;
+          const x = x1 + dx * d - dz * lane;
+          const z = z1 + dz * d + dx * lane;
+          if (Math.abs(x) > 3200 || Math.abs(z) > 3200) continue;
+          cars.push({ x, z, angle: angle + (side > 0 ? 0 : Math.PI), tone: hash(x, z) });
+          if (cars.length >= 520) break;
+        }
+        travelled = Math.max(0, travelled - length);
+        // Postes na calçada das vias largas.
+        if (wide) {
+          for (let d = 24; d < length; d += 64) {
+            const side = Math.floor(d / 64) % 2 === 0 ? 1 : -1;
+            const offset = (road.width / 2 + 4.5) * side;
+            const x = x1 + dx * d - dz * offset;
+            const z = z1 + dz * d + dx * offset;
+            if (Math.abs(x) > 3200 || Math.abs(z) > 3200) continue;
+            lamps.push({ x, z, angle, tone: hash(x, z) });
+            if (lamps.length >= 1100) break;
+          }
+        }
+      }
+    }
+
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3(1, 1, 1);
+    const up = new THREE.Vector3(0, 1, 0);
+    const color = new THREE.Color();
+
+    if (cars.length) {
+      const bodyGeometry = new THREE.BoxGeometry(2.9, 1.15, 6.6);
+      bodyGeometry.translate(0, 0.85, 0);
+      const cabinGeometry = new THREE.BoxGeometry(2.5, 1.0, 3.4);
+      cabinGeometry.translate(0, 1.8, -0.25);
+      const carMaterial = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.25 });
+      const cabinMaterial = new THREE.MeshStandardMaterial({ color: 0x1e3a4c, roughness: 0.25, metalness: 0.4 });
+      const bodies = new THREE.InstancedMesh(bodyGeometry, carMaterial, cars.length);
+      const cabins = new THREE.InstancedMesh(cabinGeometry, cabinMaterial, cars.length);
+      bodies.castShadow = false;
+      const palette = [0xef4444, 0xf8fafc, 0x3b82f6, 0xf59e0b, 0x10b981, 0x94a3b8, 0xec4899, 0x1f2937, 0xfacc15];
+      cars.forEach((car, index) => {
+        const base = this.visualHeight(plan, car.x, car.z) + 1.2;
+        position.set(car.x, base, car.z);
+        quaternion.setFromAxisAngle(up, car.angle);
+        matrix.compose(position, quaternion, scale);
+        bodies.setMatrixAt(index, matrix);
+        cabins.setMatrixAt(index, matrix);
+        bodies.setColorAt(index, color.setHex(palette[Math.floor(car.tone * palette.length) % palette.length]));
+      });
+      bodies.instanceMatrix.needsUpdate = true;
+      cabins.instanceMatrix.needsUpdate = true;
+      if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+      this.cityGroup.add(bodies, cabins);
+    }
+
+    if (lamps.length) {
+      const poleGeometry = new THREE.CylinderGeometry(0.16, 0.22, 7.6, 6);
+      poleGeometry.translate(0, 3.8, 0);
+      const bulbGeometry = new THREE.SphereGeometry(0.55, 8, 6);
+      bulbGeometry.translate(0, 7.8, 0);
+      const poles = new THREE.InstancedMesh(
+        poleGeometry,
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 }),
+        lamps.length,
+      );
+      const bulbs = new THREE.InstancedMesh(
+        bulbGeometry,
+        new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd08a, emissiveIntensity: 0.7 }),
+        lamps.length,
+      );
+      lamps.forEach((lamp, index) => {
+        const base = this.visualHeight(plan, lamp.x, lamp.z) + 0.9;
+        position.set(lamp.x, base, lamp.z);
+        quaternion.setFromAxisAngle(up, lamp.angle);
+        matrix.compose(position, quaternion, scale);
+        poles.setMatrixAt(index, matrix);
+        bulbs.setMatrixAt(index, matrix);
+      });
+      poles.instanceMatrix.needsUpdate = true;
+      bulbs.instanceMatrix.needsUpdate = true;
+      this.cityGroup.add(poles, bulbs);
+    }
+  }
+
   // ── Lotes da sede ────────────────────────────────────────────────────────
   private buildPlots(plan: CityPlan): void {
     disposeObject(this.plotGroup);
     this.plotGroup.clear();
-    for (const plot of plan.plots) {
-      const radius = Math.max(20, plot.w * 0.6);
-      const base = sampleHeight(plan, plot.x, plot.y) - 2.2;
+    plan.plots.forEach((plot, index) => {
+      const base = this.visualHeight(plan, plot.x, plot.y);
       const discMaterial = new THREE.MeshBasicMaterial({
         color: COLORS.hq,
         transparent: true,
@@ -1062,8 +1296,9 @@ export class CityScene {
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 36), discMaterial);
+      const disc = new THREE.Mesh(new THREE.PlaneGeometry(plot.w * 1.18, plot.d * 1.18), discMaterial);
       disc.rotation.x = -Math.PI / 2;
+      disc.rotation.z = plot.rot;
       disc.position.set(plot.x, base + 0.9, plot.y);
       disc.userData = { plotId: plot.id, role: 'disc' };
       this.plotGroup.add(disc);
@@ -1071,27 +1306,31 @@ export class CityScene {
       const ringMaterial = new THREE.MeshBasicMaterial({
         color: COLORS.hq,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.95,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.9, radius, 40), ringMaterial);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(plot.w * 0.6, plot.w * 0.72, 44), ringMaterial);
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(plot.x, base + 1.0, plot.y);
       ring.userData = { plotId: plot.id, role: 'ring' };
       this.plotGroup.add(ring);
 
-      // Alfinete discreto: o lote tem de ser achado na visão geral sem poluir.
-      const pinMaterial = new THREE.MeshBasicMaterial({ color: 0xf2d699, transparent: true, opacity: 0.9 });
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 26, 5), pinMaterial);
-      stem.position.set(plot.x, base + 14, plot.y);
+      const pinMaterial = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.95 });
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 34, 6), pinMaterial);
+      stem.position.set(plot.x, base + 18, plot.y);
       stem.userData = { plotId: plot.id, role: 'pin' };
-      const head = new THREE.Mesh(new THREE.ConeGeometry(5.2, 14, 10), pinMaterial);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(7.5, 19, 12), pinMaterial);
       head.rotation.x = Math.PI;
-      head.position.set(plot.x, base + 34, plot.y);
+      head.position.set(plot.x, base + 44, plot.y);
       head.userData = { plotId: plot.id, role: 'pin' };
       this.plotGroup.add(stem, head);
-    }
+
+      const label = labelSprite(`LOTE ${String(index + 1).padStart(2, '0')}`, '#f59e0b', 0.95);
+      label.position.set(plot.x, base + 66, plot.y);
+      label.userData = { plotId: plot.id, role: 'pin' };
+      this.plotGroup.add(label);
+    });
     this.plotGroup.visible = false;
   }
 
@@ -1114,11 +1353,15 @@ export class CityScene {
    * coroamento — sem criar nem destruir milhares de objetos por quadro.
    */
   private buildBuildings(plan: CityPlan, materials: CityMaterials): void {
-    const chunkSize = plan.size / 8;
+    const chunkSize = plan.size / 16;
     const half = plan.size / 2;
     const coarseGeometry = new THREE.BoxGeometry(1, 1, 1);
     coarseGeometry.translate(0, 0.5, 0);
-    coarseGeometry.deleteAttribute('uv');
+    // Massa distante também tem janela: nada de caixa lisa esperando o LOD.
+    const coarseUv = coarseGeometry.getAttribute('uv') as THREE.BufferAttribute;
+    for (let index = 0; index < coarseUv.count; index += 1) {
+      coarseUv.setXY(index, coarseUv.getX(index) * 5, coarseUv.getY(index) * 9);
+    }
     const count = coarseGeometry.getAttribute('position').count;
     const tint = new Float32Array(count * 3);
     const normal = coarseGeometry.getAttribute('normal');
@@ -1156,7 +1399,7 @@ export class CityScene {
         -half + (cj + 0.5) * chunkSize,
       );
       const coarse = new THREE.InstancedMesh(coarseGeometry, materials.coarse, list.length);
-      coarse.castShadow = true;
+      coarse.castShadow = false;
       coarse.receiveShadow = true;
       list.forEach((building, index) => {
         const base = this.baseHeight(plan, building);
@@ -1192,6 +1435,7 @@ export class CityScene {
     const wallsByFacade = new Map<FacadeKind, THREE.BufferGeometry[]>();
     const roofs: THREE.BufferGeometry[] = [];
     const accents: THREE.BufferGeometry[] = [];
+    const signs: THREE.BufferGeometry[] = [];
     const matrix = new THREE.Matrix4();
     const quaternion = new THREE.Quaternion();
     const position = new THREE.Vector3();
@@ -1204,11 +1448,8 @@ export class CityScene {
       const base = this.baseHeight(plan, building);
       quaternion.setFromAxisAngle(up, -building.rot);
       position.set(building.x, base, building.y);
-      scale.set(
-        THREE.MathUtils.clamp(building.w / model.w, 0.7, 1.36),
-        THREE.MathUtils.clamp(building.h / model.h, 0.7, 1.4),
-        THREE.MathUtils.clamp(building.d / model.d, 0.7, 1.36),
-      );
+      const dims = buildingDimensions(building, model);
+      scale.set(dims.w / model.w, dims.h / model.h, dims.d / model.d);
       matrix.compose(position, quaternion, scale);
 
       const walls = model.walls.clone().applyMatrix4(matrix);
@@ -1226,6 +1467,41 @@ export class CityScene {
         paintGeometry(accent, color.setHex(0x9aa0a0));
         accents.push(accent);
       }
+
+      // Plinto que assenta o volume no quarteirão.
+      const plinth = solidBox(dims.w * 1.04, 1.1, dims.d * 1.04, -0.55).applyMatrix4(
+        new THREE.Matrix4().compose(position, quaternion, new THREE.Vector3(1, 1, 1)),
+      );
+      paintGeometry(plinth, color.setHex(0x8a8172));
+      accents.push(plinth);
+
+      // Comércio e prédios baixos ganham placa colorida + toldo na frente:
+      // é o detalhe que faz a rua parecer rua de verdade.
+      const shopfront = building.kind === 'comercial' || building.kind === 'solar'
+        || (building.kind === 'predio' && building.h < 34);
+      if (shopfront) {
+        const signColor = SIGN_COLORS[Math.floor(building.tone * SIGN_COLORS.length) % SIGN_COLORS.length];
+        const front = new THREE.Matrix4().compose(
+          new THREE.Vector3(building.x, base, building.y),
+          quaternion,
+          new THREE.Vector3(1, 1, 1),
+        );
+        const sign = solidBox(dims.w * 0.72, 2.1, 0.7, 5.4)
+          .translate(0, 0, dims.d / 2 + 0.45)
+          .applyMatrix4(front);
+        paintGeometry(sign, color.setHex(signColor));
+        signs.push(sign);
+        const awning = solidBox(dims.w * 0.8, 0.35, 3.4, 4.55)
+          .translate(0, 0, dims.d / 2 + 1.8)
+          .applyMatrix4(front);
+        paintGeometry(awning, color.setHex(signColor).offsetHSL(0, 0, 0.08));
+        signs.push(awning);
+        const door = solidBox(Math.min(7, dims.w * 0.3), 4.4, 0.5, 0)
+          .translate(0, 0, dims.d / 2 + 0.3)
+          .applyMatrix4(front);
+        paintGeometry(door, color.setHex(0x1e3a4c));
+        accents.push(door);
+      }
     }
 
     const addMerged = (parts: THREE.BufferGeometry[], material: THREE.Material) => {
@@ -1241,6 +1517,7 @@ export class CityScene {
     for (const [facade, parts] of wallsByFacade) addMerged(parts, materials.facades[facade]);
     addMerged(roofs, materials.roof);
     addMerged(accents, materials.accent);
+    addMerged(signs, materials.accent);
 
     group.visible = false;
     chunk.detail = group;
@@ -1255,16 +1532,16 @@ export class CityScene {
    */
   private updateLod(): void {
     const radius = this.spherical.radius;
-    const detailRadius = Math.max(760, radius * 0.52);
+    const detailRadius = Math.max(1080, radius * 0.98);
     const wanted: Array<{ key: string; distance: number }> = [];
     for (const [key, chunk] of this.chunks) {
       const distance = Math.hypot(chunk.center.x - this.target.x, chunk.center.z - this.target.z);
       if (distance < detailRadius) wanted.push({ key, distance });
     }
     wanted.sort((a, b) => a.distance - b.distance);
-    const keep = new Set(wanted.slice(0, 26).map((entry) => entry.key));
+    const keep = new Set(wanted.slice(0, 36).map((entry) => entry.key));
     // Constrói no máximo dois blocos por avaliação: o zoom nunca engasga.
-    let budget = 2;
+    let budget = 4;
     for (const [key, chunk] of this.chunks) {
       const detailed = keep.has(key);
       if (detailed && !chunk.detailed && budget > 0) {
@@ -1275,6 +1552,39 @@ export class CityScene {
       if (chunk.detail) chunk.detail.visible = detailed && ready;
       if (chunk.coarse) chunk.coarse.visible = !(detailed && ready);
     }
+  }
+
+
+  /** Depois da fundação, os outros lotes vagos ganham prédios comuns. */
+  private buildPlotInfill(plan: CityPlan, chosen: CityPlot): void {
+    const materials = this.materials;
+    if (!materials) return;
+    const color = new THREE.Color();
+    plan.plots.forEach((plot, index) => {
+      if (plot.id === chosen.id) return;
+      const base = this.visualHeight(plan, plot.x, plot.y);
+      const height = 20 + ((index * 37) % 30);
+      const width = plot.w * 0.74;
+      const depth = plot.d * 0.74;
+      const geometry = new THREE.BoxGeometry(width, height, depth);
+      const uv = geometry.getAttribute('uv') as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) * (width / TILE_W), uv.getY(i) * (height / TILE_H));
+      paintGeometry(geometry, color.setHex(ZONE_FACADES.centro[index % ZONE_FACADES.centro.length]));
+      const mesh = new THREE.Mesh(geometry, materials.facades.grid);
+      mesh.position.set(plot.x, base + height / 2, plot.y);
+      mesh.rotation.y = -plot.rot;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.plotInfillGroup.add(mesh);
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 1.04, 1.4, depth * 1.04),
+        new THREE.MeshStandardMaterial({ color: SIGN_COLORS[index % SIGN_COLORS.length], roughness: 0.85 }),
+      );
+      roof.position.set(plot.x, base + height + 0.7, plot.y);
+      roof.rotation.y = -plot.rot;
+      roof.castShadow = true;
+      this.plotInfillGroup.add(roof);
+    });
   }
 
   /** Maquete da sede: começa como escritório compacto e cresce por estágios. */
@@ -1289,7 +1599,8 @@ export class CityScene {
     const plan = this.plan;
     if (!plan) return;
 
-    const base = sampleHeight(plan, plot.x, plot.y) - 2.2 + 0.5;
+    const base = this.visualHeight(plan, plot.x, plot.y) + 0.5;
+    this.buildPlotInfill(plan, plot);
     const spec = HQ_MAQUETTE[this.hqStage];
     const height = spec.height;
     const rot = -plot.rot;
@@ -1315,11 +1626,11 @@ export class CityScene {
     };
 
     // ── Praça, terraço e anel dourado ──────────────────────────────────────
-    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(plot.w * 0.98, plot.w * 0.98, 0.8, 44), ground(0x8f8a7c, 0.96));
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(plot.w * 0.98, plot.w * 0.98, 0.8, 44), ground(0x94a3b8, 0.96));
     plaza.position.set(plot.x, base + 0.1, plot.y);
     plaza.receiveShadow = true;
     this.hqGroup.add(plaza);
-    const terrace = new THREE.Mesh(new THREE.CylinderGeometry(plot.w * 0.73, plot.w * 0.73, 0.44, 44), ground(0xb3ac9b, 0.9));
+    const terrace = new THREE.Mesh(new THREE.CylinderGeometry(plot.w * 0.73, plot.w * 0.73, 0.44, 44), ground(0xe2e8f0, 0.9));
     terrace.position.set(plot.x, base + 0.56, plot.y);
     terrace.receiveShadow = true;
     this.hqGroup.add(terrace);
@@ -1334,9 +1645,9 @@ export class CityScene {
     const groundY = base + 0.78;
 
     // ── Embasamento ───────────────────────────────────────────────────────
-    const plinth = box(baseW * 1.04, 1.5, baseD * 1.04, plot.x, groundY + 0.75, plot.y, ground(0x6f6a5e, 0.9));
+    const plinth = box(baseW * 1.04, 1.5, baseD * 1.04, plot.x, groundY + 0.75, plot.y, ground(0x64748b, 0.9));
     plinth.receiveShadow = true;
-    box(baseW, baseH, baseD, plot.x, groundY + baseH / 2, plot.y, facade(baseW, baseH, 0xdcd5c4, 0.6, 0.12));
+    box(baseW, baseH, baseD, plot.x, groundY + baseH / 2, plot.y, facade(baseW, baseH, 0xffffff, 0.6, 0.12));
 
     // ── Corpos superiores ─────────────────────────────────────────────────
     let topY = groundY + baseH;
@@ -1347,9 +1658,9 @@ export class CityScene {
       const tierW = plot.w * tier.width;
       const tierD = plot.d * tier.width;
       const y = groundY + height * tier.from + tierH / 2;
-      box(tierW, tierH, tierD, plot.x, y, plot.y, facade(tierW, tierH, 0x9dc0cb, 0.16, 0.55));
+      box(tierW, tierH, tierD, plot.x, y, plot.y, facade(tierW, tierH, 0x38bdf8, 0.16, 0.55));
       // Laje de transição: dá ritmo vertical e separa os corpos.
-      box(tierW * 1.05, 0.9, tierD * 1.05, plot.x, y - tierH / 2 + 0.45, plot.y, ground(0xcbc4b2, 0.72));
+      box(tierW * 1.05, 0.9, tierD * 1.05, plot.x, y - tierH / 2 + 0.45, plot.y, ground(0xf1f5f9, 0.72));
       topY = y + tierH / 2;
       topW = tierW;
       topD = tierD;
@@ -1393,7 +1704,7 @@ export class CityScene {
       pad.position.set(padX, padY, padZ);
       pad.receiveShadow = true;
       this.hqGroup.add(pad);
-      const mark = new THREE.Mesh(new THREE.TorusGeometry(padRadius * 0.7, 0.28, 4, 32), ground(0xe6dcc0, 0.8));
+      const mark = new THREE.Mesh(new THREE.TorusGeometry(padRadius * 0.7, 0.28, 4, 32), ground(0xffffff, 0.8));
       mark.rotation.x = Math.PI / 2;
       mark.position.set(padX, padY + (onPlaza ? 0.56 : 0.39), padZ);
       this.hqGroup.add(mark);
@@ -1405,7 +1716,7 @@ export class CityScene {
     const doorX = plot.x + Math.sin(rot) * front;
     const doorZ = plot.y + Math.cos(rot) * front;
     box(baseW * 0.34, 4.4, 0.6, doorX, groundY + 2.2, doorZ, new THREE.MeshStandardMaterial({ color: 0x2b3c40, roughness: 0.12, metalness: 0.6 }));
-    box(baseW * 0.52, 0.34, 3.2, doorX + Math.sin(rot) * 1.5, groundY + 4.7, doorZ + Math.cos(rot) * 1.5, ground(0x55524a, 0.8));
+    box(baseW * 0.52, 0.34, 3.2, doorX + Math.sin(rot) * 1.5, groundY + 4.7, doorZ + Math.cos(rot) * 1.5, ground(0x475569, 0.8));
     box(
       baseW * 0.42, 0.26, 0.5,
       plot.x + Math.sin(rot) * (front + 0.05), groundY + 3.1, plot.y + Math.cos(rot) * (front + 0.05),
@@ -1418,9 +1729,9 @@ export class CityScene {
       const radius = plot.w * 0.86;
       const gx = plot.x + Math.cos(angle) * radius;
       const gz = plot.y + Math.sin(angle) * radius;
-      box(4.6, 0.9, 4.6, gx, groundY + 0.45, gz, ground(0x7d7768, 0.95), angle);
-      box(4.1, 0.5, 4.1, gx, groundY + 0.95, gz, ground(0x3f7046, 0.9), angle);
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 6), ground(0x4a8253, 0.85));
+      box(4.6, 0.9, 4.6, gx, groundY + 0.45, gz, ground(0x94a3b8, 0.95), angle);
+      box(4.1, 0.5, 4.1, gx, groundY + 0.95, gz, ground(0x43a047, 0.9), angle);
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 6), ground(0x66bb6a, 0.85));
       bush.position.set(gx, groundY + 1.9, gz);
       bush.castShadow = true;
       this.hqGroup.add(bush);
@@ -1432,7 +1743,7 @@ export class CityScene {
       const radius = plot.w * 0.9;
       const lx = plot.x + Math.cos(angle) * radius;
       const lz = plot.y + Math.sin(angle) * radius;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 4.6, 6), ground(0x39413f, 0.7));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 4.6, 6), ground(0x334155, 0.7));
       pole.position.set(lx, groundY + 2.3, lz);
       pole.castShadow = true;
       this.hqGroup.add(pole);
@@ -1449,16 +1760,34 @@ export class CityScene {
       const radius = plot.w * 0.6;
       const fx = plot.x + Math.cos(angle) * radius;
       const fz = plot.y + Math.sin(angle) * radius;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 8.4, 5), ground(0x9aa3a0, 0.45));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 8.4, 5), ground(0xcbd5e1, 0.45));
       pole.position.set(fx, groundY + 4.2, fz);
       this.hqGroup.add(pole);
       const flag = new THREE.Mesh(
         new THREE.PlaneGeometry(2.6, 1.5),
-        new THREE.MeshStandardMaterial({ color: index % 2 === 0 ? COLORS.hq : 0x2fb39a, roughness: 0.8, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color: index % 2 === 0 ? COLORS.hq : 0x10b981, roughness: 0.8, side: THREE.DoubleSide }),
       );
       flag.position.set(fx + 1.3, groundY + 7.5, fz);
       this.hqGroup.add(flag);
     }
+
+    // Feixe e etiqueta: a sede é o herói da vista padrão.
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(plot.w * 0.62, plot.w * 0.8, 150, 28, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        transparent: true,
+        opacity: 0.1,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    beam.position.set(plot.x, groundY + 75, plot.y);
+    beam.renderOrder = 5;
+    this.hqGroup.add(beam);
+    const hqLabel = labelSprite('SEDE · CONCÓRDIA', '#10b981', 0.92);
+    hqLabel.position.set(plot.x, topY + 34, plot.y);
+    this.hqGroup.add(hqLabel);
 
     this.buildInterior(plot, base + Math.max(8.4, height - 4.2));
 
@@ -1593,7 +1922,7 @@ export class CityScene {
         new THREE.PlaneGeometry(3.1, 1.8),
         new THREE.MeshStandardMaterial({
           color: 0x0c1a1f,
-          emissive: new THREE.Color(0x2fb39a),
+          emissive: new THREE.Color(0x10b981),
           emissiveIntensity: 0.9,
           roughness: 0.4,
         }),
@@ -1653,7 +1982,7 @@ export class CityScene {
 
   setMode(mode: CityMode): void {
     this.mode = mode;
-    this.configureShadow(mode === 'building' ? 95 : mode === 'interior' ? 300 : 2300);
+    this.configureShadow(mode === 'building' ? 95 : mode === 'interior' ? 300 : mode === 'select' ? 1350 : 950);
     this.plotGroup.visible = mode === 'select';
     this.interiorGroup.visible = mode === 'interior';
     // No interior a cidade continua visível: é por ela que se olha pelas janelas.
@@ -1662,9 +1991,7 @@ export class CityScene {
     this.dollhouseGroup.visible = mode === 'building';
     this.labLight.intensity = mode === 'interior' ? 12 : 0;
     if (mode === 'select') {
-      this.goal.radius = 3900;
-      this.goal.phi = 0.8;
-      this.target.set(0, 0, 0);
+      this.framePlots();
     } else if (mode === 'building' && this.hqPlot) {
       // Corte da sede: câmera de maquete no piso em foco.
       this.frameDollhouse();
@@ -1674,10 +2001,30 @@ export class CityScene {
       this.goal.phi = Math.PI / 2;
       this.target.set(0, 0, 0);
     } else {
-      this.target.set(0, 0, 0);
-      this.goal.radius = 3100;
-      this.goal.phi = 0.8;
+      this.frameCity();
     }
+  }
+
+  /** Vista padrão: distrito central legível, sede no centro do quadro. */
+  private frameCity(): void {
+    const anchor = this.hqPlot ?? this.plan?.plots[0] ?? null;
+    this.target.set(anchor?.x ?? 0, 0, anchor?.y ?? 0);
+    this.goal.radius = 980;
+    this.goal.phi = 0.86;
+  }
+
+  /** Fundação: todos os lotes no quadro, ainda em escala de quarteirão. */
+  private framePlots(): void {
+    const plots = this.plan?.plots ?? [];
+    if (!plots.length) { this.frameCity(); return; }
+    const xs = plots.map((plot) => plot.x);
+    const ys = plots.map((plot) => plot.y);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    this.target.set(cx, 0, cy);
+    this.goal.radius = Math.min(1500, Math.max(980, span * 1.15));
+    this.goal.phi = 0.86;
   }
 
   resetView(): void {
@@ -1686,13 +2033,14 @@ export class CityScene {
       this.goal.theta = -0.9;
       return;
     }
-    this.goal = { radius: 3100, theta: -0.9, phi: 0.8 };
-    this.target.set(0, 0, 0);
+    this.goal.theta = -0.9;
+    if (this.mode === 'select') this.framePlots();
+    else this.frameCity();
   }
 
   zoomBy(factor: number): void {
-    const min = this.mode === 'building' ? 26 : this.mode === 'interior' ? 1 : 110;
-    const max = this.mode === 'building' ? 220 : this.mode === 'interior' ? 1 : 5400;
+    const min = this.mode === 'building' ? 26 : this.mode === 'interior' ? 1 : 190;
+    const max = this.mode === 'building' ? 220 : this.mode === 'interior' ? 1 : 1600;
     this.goal.radius = THREE.MathUtils.clamp(this.goal.radius * factor, min, max);
   }
 
@@ -1733,12 +2081,12 @@ export class CityScene {
         this.goal.phi = THREE.MathUtils.clamp(this.goal.phi - dy * 0.0025, Math.PI / 2 - 0.5, Math.PI / 2 + 0.25);
       } else if (this.panning) {
         const scale = this.goal.radius * 0.0016;
-        const panLimit = this.mode === 'building' ? 0 : 3000;
+        const panLimit = this.mode === 'building' ? 0 : 2600;
         this.target.x = THREE.MathUtils.clamp(this.target.x - dx * scale * Math.cos(this.goal.theta), -panLimit, panLimit);
         this.target.z = THREE.MathUtils.clamp(this.target.z + dy * scale, -panLimit, panLimit);
       } else {
         this.goal.theta -= dx * 0.0052;
-        this.goal.phi = THREE.MathUtils.clamp(this.goal.phi + dy * 0.0042, 0.16, 1.45);
+        this.goal.phi = THREE.MathUtils.clamp(this.goal.phi + dy * 0.0042, 0.42, 1.32);
       }
       this.last = { x: event.clientX, y: event.clientY };
       return;
@@ -1766,8 +2114,8 @@ export class CityScene {
     event.preventDefault();
     if (this.mode === 'interior') return;
     const factor = Math.exp(event.deltaY * 0.0009);
-    const min = this.mode === 'building' ? 26 : 90;
-    const max = this.mode === 'building' ? 220 : 5400;
+    const min = this.mode === 'building' ? 26 : 190;
+    const max = this.mode === 'building' ? 220 : 1600;
     this.goal.radius = THREE.MathUtils.clamp(this.goal.radius * factor, min, max);
   };
 
@@ -1787,11 +2135,12 @@ export class CityScene {
     for (const child of this.plotGroup.children) {
       const mesh = child as THREE.Mesh;
       const material = mesh.material as THREE.MeshBasicMaterial;
+      if (!('opacity' in material) || !material.color) continue;
       const data = mesh.userData as { plotId?: string; role?: string };
       const match = data.plotId === plot?.id;
       const base = data.role === 'disc' ? 0.2 : data.role === 'pin' ? 0.9 : 0.85;
       material.opacity = match ? Math.min(1, base + 0.35) : base;
-      material.color.setHex(match ? 0xf8e7bf : data.role === 'pin' ? 0xf2d699 : COLORS.hq);
+      material.color.setHex(match ? 0xfde68a : data.role === 'pin' ? 0xfbbf24 : COLORS.hq);
     }
   }
 
@@ -1883,7 +2232,7 @@ export class CityScene {
       }
     }
     if (this.mode !== 'interior') {
-      const fov = this.mode === 'building' ? 50 : 46;
+      const fov = this.mode === 'building' ? 50 : 42;
       if (this.camera.fov !== fov) {
         this.camera.fov = fov;
         this.camera.updateProjectionMatrix();
@@ -1891,8 +2240,8 @@ export class CityScene {
       // Névoa proporcional à distância da câmera: o miolo da cidade nunca lava.
       // No corte a névoa sai de cena: o entorno da maquete continua legível.
       this.scene.fog = this.mode === 'building' ? null : this.fog;
-      this.fog.near = this.spherical.radius * 1.55;
-      this.fog.far = this.spherical.radius * 3.6;
+      this.fog.near = this.spherical.radius * 1.9;
+      this.fog.far = this.spherical.radius * 4.6;
       // Reavalia o LOD a cada 6 quadros: barato e sem cintilação.
       if (this.lodTick++ % 6 === 0) this.updateLod();
     }

@@ -107,31 +107,31 @@ export interface TerrainDef {
 export const TERRAIN: Record<TerrainKey, TerrainDef> = {
   planicie: {
     key: 'planicie', name: 'Planície', description: 'Solo agrícola e boas rotas terrestres.',
-    baseFood: 2.6, baseMaterials: 0.4, baseEnergy: 0, slots: 1, color: '#596f50', texture: 'plains',
+    baseFood: 2.6, baseMaterials: 0.4, baseEnergy: 0, slots: 1, color: '#7ec850', texture: 'plains',
   },
   floresta: {
     key: 'floresta', name: 'Floresta', description: 'Madeira abundante e clima úmido.',
-    baseFood: 0.9, baseMaterials: 1.2, baseEnergy: 0.1, slots: 0, color: '#3c5a49', texture: 'forest',
+    baseFood: 0.9, baseMaterials: 1.2, baseEnergy: 0.1, slots: 0, color: '#3d9e57', texture: 'forest',
   },
   colina: {
     key: 'colina', name: 'Colina', description: 'Relevo favorável à extração e à defesa.',
-    baseFood: 0.8, baseMaterials: 1.8, baseEnergy: 0.2, slots: 1, color: '#706549', texture: 'hills',
+    baseFood: 0.8, baseMaterials: 1.8, baseEnergy: 0.2, slots: 1, color: '#b8a24a', texture: 'hills',
   },
   montanha: {
     key: 'montanha', name: 'Montanha', description: 'Jazidas ricas e barreiras naturais.',
-    baseFood: 0.25, baseMaterials: 2.4, baseEnergy: 0.7, slots: 0, color: '#606068', texture: 'mountain',
+    baseFood: 0.25, baseMaterials: 2.4, baseEnergy: 0.7, slots: 0, color: '#8d99ae', texture: 'mountain',
   },
   costa: {
     key: 'costa', name: 'Costa', description: 'Portos naturais e pesca; rota para o mar.',
-    baseFood: 2.3, baseMaterials: 0.3, baseEnergy: 0.1, slots: 1, color: '#69725d', texture: 'coast',
+    baseFood: 2.3, baseMaterials: 0.3, baseEnergy: 0.1, slots: 1, color: '#5fc98e', texture: 'coast',
   },
   deserto: {
     key: 'deserto', name: 'Deserto', description: 'Terreno árido, mas há depósitos raros sob a areia.',
-    baseFood: 0.15, baseMaterials: 0.7, baseEnergy: 0.2, slots: 0, color: '#8b7553', texture: 'desert',
+    baseFood: 0.15, baseMaterials: 0.7, baseEnergy: 0.2, slots: 0, color: '#e8c476', texture: 'desert',
   },
   agua: {
     key: 'agua', name: 'Oceano aberto', description: 'Águas profundas. Fora das fronteiras terrestres.',
-    baseFood: 0, baseMaterials: 0, baseEnergy: 0, slots: 0, color: '#0d1828', texture: 'sea',
+    baseFood: 0, baseMaterials: 0, baseEnergy: 0, slots: 0, color: '#2e9fd8', texture: 'sea',
   },
 };
 
@@ -476,7 +476,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     id: 'concordia', name: 'Grupo Concórdia', short: 'Concórdia', epithet: 'Holding de infraestrutura',
     leader: 'Diretoria de Lisboa', motto: 'Crescer sem perder o lastro.',
     description: 'Holding de infraestrutura e serviços nascida no estuário do Tejo. Prefere contratos longos, logística e crédito barato à competição predatória.',
-    color: '#3fd6c2', colorSoft: '#14685f', personality: 'mercantil', capitalName: 'Lisboa',
+    color: '#10b981', colorSoft: '#065f46', personality: 'mercantil', capitalName: 'Lisboa',
     aggression: 0.3, expansionBias: 0.7, industryBias: 0.7, techBias: 0.75, tradeBias: 0.9,
     diplomacyBias: 0.8, relationBaseline: 0, emblem: 'compass',
   },
@@ -484,7 +484,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     id: 'aurelia', name: 'Aurélia Capital', short: 'Aurélia', epithet: 'Banco de investimento',
     leader: 'Comitê Executivo de Roma', motto: 'Todo acordo tem seu preço justo.',
     description: 'Banco de investimento e mesa de câmbio em Roma. Compra participações antes que o mercado perceba e transforma informação em margem.',
-    color: '#e4b566', colorSoft: '#6a5226', personality: 'tecnocrata', capitalName: 'Roma',
+    color: '#f59e0b', colorSoft: '#92400e', personality: 'tecnocrata', capitalName: 'Roma',
     aggression: 0.22, expansionBias: 0.55, industryBias: 0.55, techBias: 0.95, tradeBias: 0.95,
     diplomacyBias: 0.9, relationBaseline: 14, emblem: 'coin',
   },
@@ -492,7 +492,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     id: 'kestrel', name: 'Kestrel Indústrias', short: 'Kestrel', epithet: 'Consórcio industrial',
     leader: 'Diretoria de Londres', motto: 'O futuro é fundido, não herdado.',
     description: 'Consórcio de fundições, máquinas e manufatura sediado em Londres. Mede força em toneladas de aço e capacidade instalada.',
-    color: '#a78cf8', colorSoft: '#4b3b82', personality: 'industrial', capitalName: 'Londres',
+    color: '#8b5cf6', colorSoft: '#5b21b6', personality: 'industrial', capitalName: 'Londres',
     aggression: 0.4, expansionBias: 0.72, industryBias: 0.95, techBias: 0.85, tradeBias: 0.55,
     diplomacyBias: 0.55, relationBaseline: 2, emblem: 'anvil',
   },
@@ -500,7 +500,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     id: 'vantor', name: 'Vantor Logística', short: 'Vantor', epithet: 'Operadora logística',
     leader: 'Diretoria de Ancara', motto: 'A rota é o ativo.',
     description: 'Operadora de portos, ferrovias e frotas nascida no Bósforo. Cresce fechando corredores e comprando concorrentes.',
-    color: '#e36d63', colorSoft: '#6b2e2b', personality: 'expansionista', capitalName: 'Ancara',
+    color: '#ef4444', colorSoft: '#991b1b', personality: 'expansionista', capitalName: 'Ancara',
     aggression: 0.85, expansionBias: 0.82, industryBias: 0.6, techBias: 0.45, tradeBias: 0.35,
     diplomacyBias: 0.25, relationBaseline: -12, emblem: 'sword',
   },
